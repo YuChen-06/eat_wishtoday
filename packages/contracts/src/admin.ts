@@ -118,9 +118,10 @@ export const AdminSubmissionMediaQuerySchema = object({ variant: Type.Optional(T
 export const AdminSubmissionParamsSchema = object({ id: Id });
 
 // Announcements
+export const announcementCtaPath = /^\/(?:explore|history|offerings\/[0-9a-f-]{36})$/i;
 export const AdminAnnouncementParamsSchema = object({ id: Id });
 export const AdminAnnouncementHeadersSchema = Type.Object({ 'if-match': Type.Optional(Type.String()) }, { additionalProperties: true });
-export const AdminAnnouncementInputSchema = object({ campusId: Type.Union([Id, Type.Null()]), title: Type.String({ minLength: 1, maxLength: 100 }), message: Type.String({ minLength: 1, maxLength: 500 }), enabled: Type.Boolean(), dismissible: Type.Optional(Type.Boolean()), startsAt: Type.Union([Instant, Type.Null()]), endsAt: Type.Union([Instant, Type.Null()]), ctaLabel: Type.Union([Type.String({ minLength: 1, maxLength: 40 }), Type.Null()]), ctaPath: Type.Union([Type.String({ maxLength: 200 }), Type.Null()]) });
+export const AdminAnnouncementInputSchema = object({ campusId: Type.Union([Id, Type.Null()]), title: Type.String({ minLength: 1, maxLength: 100 }), message: Type.String({ minLength: 1, maxLength: 500 }), enabled: Type.Boolean(), dismissible: Type.Optional(Type.Boolean()), startsAt: Type.Union([Instant, Type.Null()]), endsAt: Type.Union([Instant, Type.Null()]), ctaLabel: Type.Union([Type.String({ minLength: 1, maxLength: 40 }), Type.Null()]), ctaPath: Type.Union([Type.String({ maxLength: 200, description: 'Public student route: /explore, /history or /offerings/{id}.' }), Type.Null()]) });
 export type AdminAnnouncementInput = Static<typeof AdminAnnouncementInputSchema>;
 export const AdminAnnouncementSchema = object({ id: Id, campusId: Type.Union([Id, Type.Null()]), title: Type.String(), message: Type.String(), enabled: Type.Boolean(), dismissible: Type.Boolean(), startsAt: NullableInstant, endsAt: NullableInstant, ctaLabel: Type.Union([Type.String(), Type.Null()]), ctaPath: Type.Union([Type.String(), Type.Null()]), revision: Type.Integer(), archivedAt: NullableInstant });
 export type AdminAnnouncement = Static<typeof AdminAnnouncementSchema>;

@@ -1,30 +1,28 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchFavorites, importFavorites, putFavorite } from './api';
+import { fetchAnnouncements, fetchBootstrap, fetchCampusCatalog, fetchOfferingDetail } from './api';
 import { ApiError, errorMessage, requestJson, TransportError } from './api-client';
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe('favorites API', () => {
-  it('loads every page with the maximum supported limit', async () => {
-    const fetch = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ items: [{ offeringId: 'first', active: true }], nextCursor: 'next' }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ items: [{ offeringId: 'second', active: true }], nextCursor: null }), { status: 200 }));
-    vi.stubGlobal('fetch', fetch);
-
-    expect((await fetchFavorites()).map(item => item.offeringId)).toEqual(['first', 'second']);
-    expect(fetch.mock.calls[0]?.[0]).toBe('/api/v1/me/favorites?limit=100');
-    expect(fetch.mock.calls[1]?.[0]).toBe('/api/v1/me/favorites?limit=100&cursor=next');
-  });
-
-  it('uses idempotent favorite writes and reports failures', async () => {
-    const saved = { offeringId: 'offering/id', active: false, offering: { id: 'offering/id' } };
-    const fetch = vi.fn().mockResolvedValueOnce(Response.json(saved)).mockResolvedValueOnce(new Response('{}', { status: 503 }));
-    vi.stubGlobal('fetch', fetch);
-
-    expect(await putFavorite('offering/id')).toEqual(saved);
-    expect(fetch).toHaveBeenNthCalledWith(1, '/api/v1/me/favorites/offering%2Fid', expect.objectContaining({ method: 'PUT', credentials: 'same-origin' }));
-    await expect(importFavorites([{ id: 'local', offeringId: 'offering' }])).rejects.toThrow('收藏操作失败 (503)');
-  });
+it('keeps all student requests anonymous, including paginated catalog', async () => {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json({ school: {} }))
+    .mockResolvedValueOnce(Response.json({ items: [{ id: 'first' }], catalogRevision: '1', nextCursor: 'next' }))
+    .mockResolvedValueOnce(Response.json({ items: [{ id: 'second' }], catalogRevision: '1', nextCursor: null }))
+    .mockResolvedValueOnce(Response.json({ offering: {} }))
+    .mockResolvedValueOnce(Response.json(null));
+  vi.stubGlobal('fetch', fetch);
+  await fetchBootstrap();
+  expect((await fetchCampusCatalog('campus')).items.map(item => item.id)).toEqual(['first', 'second']);
+  await fetchOfferingDetail('dish');
+  await fetchAnnouncements('campus');
+  expect(fetch.mock.calls.map(([path, init]) => [path, init.credentials])).toEqual([
+    ['/api/v1/bootstrap', 'omit'],
+    ['/api/v1/offerings?campusId=campus&limit=200', 'omit'],
+    ['/api/v1/offerings?campusId=campus&limit=200&cursor=next', 'omit'],
+    ['/api/v1/offerings/dish', 'omit'],
+    ['/api/v1/announcements?campusId=campus', 'omit'],
+  ]);
 });
 
 describe('shared API client', () => {

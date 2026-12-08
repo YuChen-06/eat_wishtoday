@@ -5,7 +5,7 @@ import { Type } from 'typebox';
 import {
  ProblemResponses, AdminSubmissionKindSchema, AdminSubmissionSchema, AdminSubmissionsQuerySchema, AdminSubmissionsPageSchema,
  AdminSubmissionResolveSchema, AdminSubmissionMediaQuerySchema, AdminSubmissionParamsSchema, AdminAnnouncementInputSchema, AdminAnnouncementSchema, AdminAnnouncementsQuerySchema, AdminAnnouncementsPageSchema,
- AdminAnnouncementParamsSchema, AdminAnnouncementHeadersSchema,
+ AdminAnnouncementParamsSchema, AdminAnnouncementHeadersSchema, announcementCtaPath,
 } from '@eat/contracts';
 import type { Principal } from './commands.js';
 import { checkIfMatch, failure, withTx } from './commands.js';
@@ -19,8 +19,7 @@ type User = (request:any,reply:any)=>Promise<Principal|null>;
 const Id=Type.String({format:'uuid'});
 const Errors={...ProblemResponses};
 const CreateSubmission=Type.Object({kind:AdminSubmissionKindSchema,stallId:Type.Optional(Id),offeringId:Type.Optional(Id),message:Type.String({minLength:1,maxLength:2000})},{additionalProperties:false});
-const CTA_PATH=/^\/(?:feedback|account|explore|history|offerings\/[0-9a-f-]{36})$/i;
-function validateCta(label:string|null|undefined,path:string|null|undefined){const hasLabel=typeof label==='string'&&label.length>0;const hasPath=typeof path==='string'&&path.length>0;if(hasLabel!==hasPath||hasPath&&!CTA_PATH.test(path!))throw failure(422,'invalid_announcement_cta','公告按钮必须使用允许的内部路径');}
+function validateCta(label:string|null|undefined,path:string|null|undefined){const hasLabel=typeof label==='string'&&label.length>0;const hasPath=typeof path==='string'&&path.length>0;if(hasLabel!==hasPath||hasPath&&!announcementCtaPath.test(path!))throw failure(422,'invalid_announcement_cta','公告按钮必须使用允许的内部路径');}
 function announcementText(b:any){const title=b.title.trim();const message=b.message.trim();if(!title||!message)throw failure(422,'invalid_announcement','公告标题和内容不能为空');if(b.startsAt&&b.endsAt&&Date.parse(b.startsAt)>=Date.parse(b.endsAt))throw failure(422,'invalid_announcement_window','公告开始时间必须早于结束时间');return {title,message};}
 async function canManageAnnouncement(db:pg.Pool|pg.PoolClient,principal:Principal,campusId:string|null){return campusId===null?hasSchoolPermission(db,principal,'catalog.edit'):allowed(db,principal,'catalog.edit',{campusId,canteenId:null,stallId:null});}
 const announcementSelect='a.id,a.campus_id AS "campusId",a.title,a.message,a.enabled,a.dismissible,a.starts_at AS "startsAt",a.ends_at AS "endsAt",a.cta_label AS "ctaLabel",a.cta_path AS "ctaPath",a.revision,a.archived_at AS "archivedAt"';
