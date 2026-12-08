@@ -9,7 +9,6 @@ async function shot(page: Page, info: TestInfo, name: string) {
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-10-12T04:00:00Z'));
-  await page.route('**/api/auth/get-session', route => route.fulfill({ json: null }));
 });
 
 for (const width of [390, 1280]) for (const colorScheme of ['light', 'dark'] as const) {
@@ -84,15 +83,14 @@ test('daily dish and stall exclusions are explicit, persistent and individually 
 test('Offering detail links Explore and History while anonymous meal stays local', async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/explore');
-  await expect(page.locator('.offering-card').first()).toBeVisible();
-  await page.locator('.offering-card').first().locator('.offering-card-content').click();
-  await expect(page.getByRole('heading', { name: '大家的评分' })).toBeVisible();
-  const dish = await page.getByRole('heading', { level: 1 }).innerText();
+  const card = page.locator('.offering-card').first();
+  await expect(card).toBeVisible();
+  const dish = await card.getByRole('heading').innerText();
+  await card.locator('.offering-card-content').click();
+  await expect(page.getByRole('heading', { level: 1, name: dish })).toBeVisible();
   await expect(page.getByText('近30天暂无公开用餐记录',{exact:true})).toHaveCount(0);
   await expect(page.getByText('暂无菜品照片')).toHaveCount(0);
   await shot(page, info, 'offering-detail-no-photo');
-  await page.getByRole('button', { name: '收藏', exact: true }).click();
-  await expect(page.getByRole('button', { name: '取消收藏', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '记录这餐', exact: true }).click();
   await expect(page.getByRole('dialog', { name: '补记一餐' })).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: '保存用餐记录' }).click();
@@ -102,6 +100,7 @@ test('Offering detail links Explore and History while anonymous meal stays local
   await page.getByRole('link', { name: dish, exact: true }).click();
   await expect(page).toHaveURL(/\/offerings\//);
   await expect(page.getByRole('heading', { level: 1, name: dish })).toBeVisible();
+  await expect(page.getByText('用餐时的记录')).toBeVisible();
   await expect(page.getByText('近30天暂无公开用餐记录',{exact:true})).toHaveCount(0);
   await page.getByRole('heading', { level: 1 }).click();
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -155,7 +154,7 @@ test('saved-meal Toast does not block navigation, expires and dismisses on outsi
     await page.getByTestId('draw').click();
     await page.getByTestId('accept').click();
     await page.getByRole('dialog').getByTestId('record-meal').click();
-    await expect(page.locator('.feedback-toast')).toContainText('已保存用餐记录，仅保存在此设备。');
+    await expect(page.locator('.feedback-toast')).toContainText('用餐记录已保存。');
     await expect(page.getByRole('dialog')).toHaveCount(0);
   };
   await saveMeal();
@@ -209,7 +208,6 @@ for (const width of [360, 390, 430]) test(`decision result hierarchy fits ${widt
   if (width === 360) await expect(page.locator('html')).toHaveAttribute('data-text-size', 'largest');
   await expect(dialog.getByTestId('accept')).toBeVisible();
   await expect(dialog.getByTestId('reroll')).toBeVisible();
-  await expect(dialog.getByRole('button', { name: '收藏这道菜' })).toHaveAttribute('aria-pressed', 'false');
   await expect(dialog.getByRole('button', { name: '查看菜品详情' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   await dialog.getByRole('button', { name: '更多操作' }).click();
@@ -217,7 +215,7 @@ for (const width of [360, 390, 430]) test(`decision result hierarchy fits ${widt
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menuitem')).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: '更多操作' })).toBeFocused();
-  const buttonWidths = await dialog.evaluate(element => [...element.querySelectorAll<HTMLButtonElement>('[data-testid="accept"], [data-testid="reroll"], .favorite-sheet-button, .action-menu-trigger')].map(button => Math.round(button.getBoundingClientRect().width)));
+  const buttonWidths = await dialog.evaluate(element => [...element.querySelectorAll<HTMLButtonElement>('[data-testid="accept"], [data-testid="reroll"], .action-menu-trigger')].map(button => Math.round(button.getBoundingClientRect().width)));
   expect(buttonWidths.slice(0, 2).every(width => width > buttonWidths[2]!)).toBe(true);
   if (width === 390) await shot(page, info, 'decision-result-hierarchy');
 });
@@ -235,8 +233,8 @@ test('Offering detail shows a transport state and retries the read on request', 
   const dish = await card.getByRole('heading').innerText();
   await card.getByRole('link', { name: new RegExp(dish) }).click();
   const detailError = page.getByRole('alert');
-  await expect(detailError).toContainText('暂时连接不上服务');
-  await expect(page.getByText('暂时连接不上服务')).toBeVisible();
+  await expect(detailError).toContainText('菜品详情暂时无法加载');
+  await expect(page.getByText('菜品详情暂时无法加载')).toBeVisible();
   await expect(page.getByRole('button', { name: '重试' })).toBeVisible();
   await page.getByRole('button', { name: '重试' }).click();
   await expect(page.getByRole('heading', { name: dish, exact: true })).toBeVisible();

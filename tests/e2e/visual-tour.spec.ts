@@ -33,7 +33,7 @@ async function studentTour(page: Page, tag: string, scheme: 'light' | 'dark', in
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
   await shot(page, `${scheme}-${tag}-decide`, info);
   const draw = page.getByRole('button', { name: /帮我选|抽一个|开始/ }).first();
-  if (await draw.isVisible()) { await draw.click(); await page.getByRole('dialog').waitFor({ timeout: 5000 }).catch(() => {}); await shot(page, `${scheme}-${tag}-result`, info); await page.keyboard.press('Escape'); }
+  if (await draw.isEnabled()) { await draw.click(); await page.getByRole('dialog').waitFor({ timeout: 5000 }).catch(() => {}); await shot(page, `${scheme}-${tag}-result`, info); await page.keyboard.press('Escape'); }
   await page.getByRole('link', { name: '发现' }).click();
   await expect(page.getByRole('searchbox').first()).toBeVisible();
   await shot(page, `${scheme}-${tag}-explore`, info);
@@ -41,12 +41,12 @@ async function studentTour(page: Page, tag: string, scheme: 'light' | 'dark', in
   if (await offering.count()) { await offering.click(); await page.waitForURL(/\/offerings\//); await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible(); await shot(page, `${scheme}-${tag}-detail`, info); }
   await page.getByRole('link', { name: '历史' }).click();
   await page.waitForURL(/\/history$/);
-  await expect(page.getByRole('heading', { name: '我的用餐记录' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '历史' })).toBeVisible();
   await shot(page, `${scheme}-${tag}-history`, info);
   await page.getByRole('link', { name: '设置', exact: true }).click();
   await page.waitForURL(/\/settings$/);
   await expect(page.getByRole('heading', { name: '设置', exact: true })).toBeVisible();
-  await shot(page, `${scheme}-${tag}-appearance`, info);
+  await shot(page, `${scheme}-${tag}-settings`, info);
 }
 
 const adminRoutes = [

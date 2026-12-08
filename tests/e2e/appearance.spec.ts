@@ -70,18 +70,6 @@ test('bounded text size persists and remains usable at narrow mobile widths', as
   await page.reload();expect(await page.evaluate(storageKey=>JSON.parse(localStorage.getItem(storageKey)??'{}').textSize,key)).toBe('largest');
 });
 
-test('Account shows Admin entry only when server profile grants capability', async ({ page }) => {
-  await page.route('**/api/v1/auth/providers', route => route.fulfill({ json: { henau: true } }));
-  await page.route('**/api/auth/get-session', route => route.fulfill({ json: { user: { id: 'user-test' } } }));
-  await page.route('**/api/v1/bootstrap', route => route.fulfill({ json: { school: { id: 'school-test', name: '测试学校', timezone: 'Asia/Shanghai' }, campuses: [], catalogRevision: '1' } }));
-  await page.route('**/api/v1/me', route => route.fulfill({ json: { id: 'user-test', schoolId: 'school-test', nickname: '测试用户', defaultCampusId: null, revision: 1, email: null, schoolIdentityProvider: null, adminAccess: true } }));
-  await page.goto('/account');
-  await expect(page.getByRole('link', { name: '管理后台' })).toBeVisible();
-  await page.route('**/api/v1/me', route => route.fulfill({ json: { id: 'user-test', schoolId: 'school-test', nickname: '测试用户', defaultCampusId: null, revision: 1, email: null, schoolIdentityProvider: null, adminAccess: false } }));
-  await page.reload();
-  await expect(page.getByRole('link', { name: '管理后台' })).toHaveCount(0);
-});
-
 test('representative appearance screenshots cover mobile and desktop variants', async ({ page }, info) => {
   await page.clock.setFixedTime(new Date('2026-10-12T04:00:00Z'));
   await page.setViewportSize({ width: 390, height: 844 });

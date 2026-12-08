@@ -28,11 +28,11 @@ test('browser excludes ended schedules and missing hours even when payload says 
     await route.fulfill({ response, json: body });
   });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: '当前时段暂无已确认可售菜品' })).toBeVisible();
-  await expect(page.getByTestId('draw')).toHaveCount(0);
-  await page.getByRole('button', { name: '查看全部菜单' }).click();
-  await expect(page.locator('.offering-card').first()).toContainText('供应时段待确认');
-  await expect(page.locator('.offering-card').nth(1)).toContainText('当前不在供应时段');
+  await expect(page.getByText('当前时段暂无可选菜品。', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('draw')).toBeDisabled();
+  await page.getByRole('link', { name: '查看菜单' }).click();
+  await expect(page.locator('.offering-card').first()).toContainText('时段待确认');
+  await expect(page.locator('.offering-card').nth(1)).toContainText('当前停供');
   await page.getByRole('button', { name: '当前可选' }).click();
   await expect(page.locator('.offering-card')).toHaveCount(0);
 });
@@ -50,7 +50,7 @@ test('a draw rechecks eligibility between availability timer ticks', async ({ pa
   await page.clock.setFixedTime(new Date('2026-10-12T05:00:00Z'));
   await page.getByTestId('draw').click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: '当前时段暂无已确认可售菜品' })).toBeVisible();
+  await expect(page.getByText('当前时段暂无可选菜品。', { exact: true })).toBeVisible();
 });
 
 test('refreshes prices on foreground return and at the bounded visible interval', async ({ page }) => {
@@ -133,15 +133,16 @@ test('anonymous vertical flow preserves identity and price across campus/filter/
   await expect(page.getByTestId('draw')).toBeEnabled();
   await expect.poll(async () => (await localRows(page, 'catalog')).some(row => row.campusId === south)).toBe(true);
   await page.getByRole('link', { name: '发现', exact: true }).click();
-  await expect(page.getByRole('heading', { name: '看看有什么' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '发现' })).toBeVisible();
   await expect.poll(() => page.locator('.offering-card').count()).toBeGreaterThan(4);
   await page.getByRole('searchbox').fill('示范菜2-1-1');
   await expect(page.locator('.offering-card')).toHaveCount(1);
   await page.getByRole('searchbox').fill('');
   await page.getByRole('combobox', { name: '校区', exact: true }).click();
   await page.getByRole('option', { name: '北校区', exact: true }).click();
-  await expect(page.locator('.offering-card').first()).toContainText('北校区');
-  await expect(page.getByText('正在更新菜单…', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: '校区' })).toContainText('北校区');
+  await expect(page.locator('.offering-card').first()).toBeVisible();
+  await expect(page.getByText('正在加载菜单…', { exact: true })).toHaveCount(0);
   const allDayCount = await page.locator('.offering-card').count();
   await page.getByRole('button', { name: '当前可选' }).click();
   await expect.poll(() => page.locator('.offering-card').count()).toBeLessThan(allDayCount);
@@ -156,9 +157,9 @@ test('Explore filters stay local and Decide starts with all canteens', async ({ 
   await page.goto('/');
   await expect(page.getByTestId('draw')).toBeEnabled();
   const requests: string[] = [];
-  page.on('request', request => { if (new URL(request.url()).pathname.startsWith('/api/')) requests.push(request.url()); });
+  page.on('request', request => { if (new URL(request.url()).pathname === '/api/v1/offerings') requests.push(request.url()); });
   await page.getByRole('link', { name: '发现', exact: true }).click();
-  await expect(page.getByRole('button', { name: '从当前范围帮我选' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '从这个食堂帮我选' })).toHaveCount(0);
   await page.getByRole('combobox', { name: '食堂', exact: true }).click();
   const canteenOption = page.getByRole('option').filter({ hasText: /食堂/ }).nth(1);
   const canteenName = (await canteenOption.innerText()).trim();
@@ -168,10 +169,9 @@ test('Explore filters stay local and Decide starts with all canteens', async ({ 
   await page.getByRole('searchbox').fill('不存在的搜索结果');
   await expect(page.getByRole('heading', { name: '没有符合筛选条件的菜品' })).toBeVisible();
   await page.getByRole('searchbox').fill('');
-  const card = page.locator('.offering-card').first();
-  await card.getByRole('button', { name: /^收藏/ }).click();
-  await page.getByRole('button', { name: '收藏', exact: true }).click();
-  await expect(page.locator('.offering-card')).toHaveCount(1);
+  await page.getByRole('button', { name: '从这个食堂帮我选' }).click();
+  await expect(page.locator('.decision-scope summary')).toContainText(canteenName);
+  await page.getByRole('link', { name: '发现', exact: true }).click();
   await page.getByRole('link', { name: '决定', exact: true }).click();
   await expect(page).toHaveURL('/');
   await page.locator('.decision-scope summary').click();
@@ -183,65 +183,12 @@ test('Explore filters stay local and Decide starts with all canteens', async ({ 
   await page.screenshot({ path: info.outputPath('offering-detail-signals.png'), fullPage: true });
 });
 
-test('public account links show appearance without login or email tasks', async ({ page }) => {
-  await page.goto('/account?returnTo=https://example.invalid&error=state_mismatch');
-  await expect(page).toHaveURL('/account/appearance');
-  await expect(page.getByRole('heading', { name: '设置', exact: true })).toBeVisible();
-  await expect(page.locator('form')).toHaveCount(0);
-  await expect(page.getByLabel(/角色|权限|邮箱|密码/)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /登录/ })).toHaveCount(0);
-  await page.goto('/feedback');
-  await expect(page.getByRole('heading', { name: '暂无法提交反馈' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /登录/ })).toHaveCount(0);
-});
-
 test('Admin password sign-in ignores legacy provider availability', async ({ page }) => {
   await page.route('**/api/v1/auth/providers', route => route.fulfill({ json: { henau: true } }));
   await page.goto('/admin?error=state_mismatch');
   await expect(page.getByLabel('用户名')).toBeVisible();
   await expect(page.getByLabel('密码', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '恢复管理会话' })).toHaveCount(0);
-});
-
-test('authenticated Web session reads cloud history and imports newly recorded meals', async ({ page }) => {
-  const cloudMealId = '00000000-0000-4000-8000-000000000099';
-  const schoolId = '00000000-0000-4000-8000-000000000001';
-  const campusId = north;
-  const snapshot = {
-    id: '00000000-0000-4000-8000-000000000098', schoolId, dishId: '00000000-0000-4000-8000-000000000097',
-    dishName: '云端历史菜', stallId: '00000000-0000-4000-8000-000000000096', stallName: '测试窗口',
-    campusId, campusName: '北校区', canteenId: '00000000-0000-4000-8000-000000000095',
-    canteenName: '测试食堂', floorId: '00000000-0000-4000-8000-000000000094', floorLabel: '1F',
-    price: '12.00', currency: 'CNY', availability: 'unknown',
-  };
-  const cloudMeal = {
-    id: cloudMealId, source: 'anonymous-import', acceptanceId: null, occurredAt: '2026-10-12T04:00:00.000Z',
-    recordedAt: '2026-10-12T04:00:00.000Z',
-    snapshot: { schemaVersion: 1, schoolId, offering: snapshot, label: snapshot.dishName, price: snapshot.price, currency: snapshot.currency, priceSource: 'anonymous-import', timezone: 'Asia/Shanghai', localDate: '2026-10-12' },
-  };
-  let imported = false;
-  await page.goto('/');
-  await expect(page.getByTestId('draw')).toBeEnabled();
-  await page.getByRole('combobox', { name: '校区', exact: true }).click();
-  await page.getByRole('option', { name: '南校区', exact: true }).click();
-  await page.route('**/api/auth/get-session', route => route.fulfill({ json: { user: { emailVerified: false }, session: {} } }));
-  await page.route('**/api/v1/me', route => route.fulfill({ json: { id: '00000000-0000-4000-8000-000000000093', email: 'user@example.test', schoolId, defaultCampusId: campusId } }));
-  await page.route('**/api/v1/meal-logs/import', async route => { imported = true; await route.fulfill({ json: { imported: 1, duplicates: 0 } }); });
-  await page.route('**/api/v1/meal-logs?*', route => route.fulfill({ json: { items: [cloudMeal], nextCursor: null } }));
-  await page.route('**/api/v1/ratings/*/me', route => route.fulfill({ status: 404, contentType: 'application/problem+json', body: JSON.stringify({ detail: 'Rating not found' }) }));
-  await page.reload();
-  await expect(page.getByTestId('draw')).toBeEnabled();
-  await expect(page.getByRole('combobox', { name: '校区', exact: true })).toContainText('北校区');
-  await page.getByRole('link', { name: '历史', exact: true }).click();
-  await expect(page.getByTestId('meal-history-record')).toContainText('云端历史菜');
-  await page.getByRole('link', { name: '决定', exact: true }).click();
-  await page.getByTestId('draw').click();
-  await page.getByTestId('accept').click();
-  await page.getByRole('dialog').getByTestId('record-meal').click();
-  await expect.poll(() => imported).toBe(true);
-  await expect(page.getByRole('dialog')).toContainText('顺手评价一下');
-  await page.getByRole('button', { name: '稍后再说' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('offline reload opens shell/catalog, draws and records, never caches private/auth/admin', async ({ page, context }, info) => {
@@ -279,12 +226,9 @@ test('offline reload opens shell/catalog, draws and records, never caches privat
   await context.route('**/api/v1/**', route => route.abort('internetdisconnected'));
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByRole('heading', { name: '看看有什么' })).toBeVisible();
-  await expect(page.getByRole('status').filter({ hasText: '当前使用离线菜单' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '发现' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '离线菜单' })).toBeVisible();
   expect(await page.locator('.offering-card').count()).toBeGreaterThan(2);
-  const favorite = page.locator('.offering-card').first().getByRole('button', { name: /^收藏/ });
-  await favorite.click();
-  await expect.poll(async () => (await localRows(page, 'favorites')).length).toBe(1);
   await page.screenshot({ path: info.outputPath('offline-explore.png'), fullPage: true });
   await page.getByRole('link', { name: '决定', exact: true }).click();
   await decideAndRecord(page);
@@ -301,12 +245,12 @@ test('network failure while browser remains online clearly marks cached catalog 
   await context.route('**/api/v1/**', route => route.abort('failed'));
   await page.reload();
   expect(await page.evaluate(() => navigator.onLine)).toBe(true);
-  await expect(page.getByRole('status').filter({ hasText: '当前使用离线菜单' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '离线菜单' })).toBeVisible();
   await expect(page.getByTestId('draw')).toBeEnabled();
   await page.getByTestId('draw').click();
   await expect(page.getByRole('dialog')).toContainText('离线菜单，价格和可售状态请到窗口确认。');
   await page.clock.setFixedTime(new Date('2026-10-12T18:00:00Z'));
   await page.reload();
-  await expect(page.getByRole('heading', { name: '已保存菜单暂无可抽选菜品' })).toBeVisible();
-  await expect(page.getByTestId('draw')).toHaveCount(0);
+  await expect(page.getByText('当前时段暂无可选菜品。', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('draw')).toBeDisabled();
 });

@@ -50,20 +50,6 @@ function database() {
     }
   }});
 }
-export async function readFavorites(schoolId: string): Promise<OfferingSnapshot[]> {
-  return (await (await database()).getAll('favorites')).filter(offering => offering.schoolId === schoolId);
-}
-export async function setFavorite(offering: Offering): Promise<void> {
-  const db = await database(); await db.put('favorites', toOfferingSnapshot(offering), favoriteKey(offering.schoolId, offering.id));
-}
-export async function removeFavorite(schoolId: string, id: string): Promise<void> {
-  const db = await database(); await db.delete('favorites', favoriteKey(schoolId, id));
-}
-export async function clearFavorites(schoolId: string): Promise<void> {
-  const db = await database(); const transaction = db.transaction('favorites', 'readwrite');
-  for (const key of await transaction.store.getAllKeys()) if (String(key).startsWith(`${namespace(schoolId)}:`)) await transaction.store.delete(key);
-  await transaction.done;
-}
 export async function readBootstrap(): Promise<BootstrapResponse|null> { return (await (await database()).get('bootstrap','deployment')) ?? null; }
 export async function writeBootstrap(value:BootstrapResponse):Promise<void> { await (await database()).put('bootstrap',value,'deployment'); }
 export async function readPreferences(schoolId:string):Promise<Preferences|null> {
@@ -103,12 +89,16 @@ export async function readActiveAcceptance(schoolId:string,timezone='Asia/Shangh
   const rows=await (await database()).getAll('acceptances');
   return rows.find(row=>row.schoolId===schoolId && row.status==='active' && acceptanceIsFresh(row.acceptedAt,timezone,now)) ?? null;
 }
-export async function recordLocalMeal(input:{schoolId:string;acceptanceId:string;offering:Offering|OfferingSnapshot;occurredAt:string;ownerUserId?:string}):Promise<LocalMeal> {
+export async function recordLocalMeal(input:{schoolId:string;acceptanceId:string;offering:Offering|OfferingSnapshot;occurredAt:string}):Promise<LocalMeal> {
   if (!Number.isFinite(Date.parse(input.occurredAt))) throw new Error('Invalid occurredAt');
   const db=await database(); const transaction=db.transaction(['meals','acceptances'],'readwrite');
   const key=`${namespace(input.schoolId)}:${input.acceptanceId}`;
   const existing=await transaction.objectStore('meals').get(key);
-  if (existing) { await transaction.done; return existing; }
+  if (existing) {
+    await transaction.done;
+    if (!isLocalHistoryMeal(existing, input.schoolId)) throw new Error('Private meal');
+    return existing;
+  }
   const acceptance=await transaction.objectStore('acceptances').get(input.acceptanceId);
   if (!acceptance || acceptance.schoolId!==input.schoolId || acceptance.status!=='active') {
     transaction.abort(); await transaction.done.catch(()=>{}); throw new Error('Active acceptance required');
@@ -116,36 +106,70 @@ export async function recordLocalMeal(input:{schoolId:string;acceptanceId:string
   if (input.offering.id !== acceptance.offering.id || input.offering.schoolId!==input.schoolId) {
     transaction.abort(); await transaction.done.catch(()=>{}); throw new Error('Acceptance offering mismatch');
   }
-  const value:LocalMeal={id:randomUuid(),schoolId:input.schoolId,acceptanceId:acceptance.id,occurredAt:new Date(input.occurredAt).toISOString(),recordedAt:new Date().toISOString(),...(input.ownerUserId?{ownerUserId:input.ownerUserId}:{}),provenance:'anonymous-local',snapshot:acceptance.offering};
+  const value:LocalMeal={id:randomUuid(),schoolId:input.schoolId,acceptanceId:acceptance.id,occurredAt:new Date(input.occurredAt).toISOString(),recordedAt:new Date().toISOString(),provenance:'anonymous-local',snapshot:acceptance.offering};
   await transaction.objectStore('meals').put(value,key);
   await transaction.objectStore('acceptances').put({...acceptance,status:'fulfilled',fulfilledAt:value.recordedAt},acceptance.id);
   await transaction.done; return value;
 }
-export async function recordManualLocalMeal(input:{id:string;schoolId:string;occurredAt:string;snapshot:OfferingSnapshot|ManualMealSnapshot;syncStatus:'local'|'pending';ownerUserId?:string}):Promise<LocalMeal> {
+export async function recordManualLocalMeal(input:{id:string;schoolId:string;occurredAt:string;snapshot:OfferingSnapshot|ManualMealSnapshot}):Promise<LocalMeal> {
   if (!Number.isFinite(Date.parse(input.occurredAt)) || input.snapshot.schoolId !== input.schoolId || ('offering' in input.snapshot && input.snapshot.offering !== null)) throw new Error('Invalid manual meal');
   const key=`${namespace(input.schoolId)}:manual:${input.id}`; const db=await database();
-  const existing=await db.get('meals',key);
+  const transaction=db.transaction('meals','readwrite');
+  const existing=await transaction.store.get(key);
   if (existing) {
-    if (existing.schoolId!==input.schoolId || existing.ownerUserId!==input.ownerUserId || existing.occurredAt!==new Date(input.occurredAt).toISOString() || JSON.stringify(existing.snapshot)!==JSON.stringify(input.snapshot)) throw new Error('Manual meal retry does not match saved entry');
+    await transaction.done;
+    if (!isLocalHistoryMeal(existing, input.schoolId) || existing.occurredAt!==new Date(input.occurredAt).toISOString() || JSON.stringify(existing.snapshot)!==JSON.stringify(input.snapshot)) throw new Error('Manual meal retry does not match saved entry');
     return existing;
   }
-  const value:LocalMeal={id:input.id,schoolId:input.schoolId,occurredAt:new Date(input.occurredAt).toISOString(),recordedAt:new Date().toISOString(),...(input.ownerUserId?{ownerUserId:input.ownerUserId}:{}),provenance:'anonymous-local',source:'manual',syncStatus:input.syncStatus,snapshot:input.snapshot};
-  await db.put('meals',value,key); return value;
-}
-export async function markLocalMealPending(schoolId:string,id:string):Promise<void> {
-  const db=await database();
-  for (const key of await db.getAllKeys('meals')) {
-    const meal=await db.get('meals',key);
-    if(meal?.schoolId===schoolId&&meal.id===id){await db.put('meals',{...meal,syncStatus:'pending'},key);return;}
-  }
-}
-export async function markLocalMealSynced(schoolId:string,id:string):Promise<void> {
-  const db=await database();
-  for (const key of await db.getAllKeys('meals')) {
-    const meal=await db.get('meals',key);
-    if(meal?.schoolId===schoolId&&meal.id===id){await db.put('meals',{...meal,syncStatus:'synced'},key);return;}
-  }
+  const value:LocalMeal={id:input.id,schoolId:input.schoolId,occurredAt:new Date(input.occurredAt).toISOString(),recordedAt:new Date().toISOString(),provenance:'anonymous-local',source:'manual',syncStatus:'local',snapshot:input.snapshot};
+  await Promise.all([transaction.store.put(value,key), transaction.done]);
+  return value;
 }
 export async function readHistory(schoolId:string):Promise<LocalMeal[]> {
   return (await (await database()).getAll('meals')).filter(row=>row.schoolId===schoolId).sort((a,b)=>b.occurredAt.localeCompare(a.occurredAt));
+}
+
+export function isLocalHistoryMeal(meal: LocalMeal, schoolId: string) {
+  return meal.schoolId === schoolId && !meal.ownerUserId && !(meal.source === 'manual' && meal.syncStatus === 'pending');
+}
+
+export async function changeLocalMeal(schoolId: string, id: string, change?: Pick<LocalMeal, 'occurredAt' | 'snapshot'>) {
+  if (change && (change.snapshot.schoolId !== schoolId || !Number.isFinite(Date.parse(change.occurredAt)))) throw new Error('Invalid local meal');
+  const db = await database();
+  const transaction = db.transaction('meals', 'readwrite');
+  let cursor = await transaction.store.openCursor();
+  while (cursor) {
+    if (cursor.value.id === id && isLocalHistoryMeal(cursor.value, schoolId)) {
+      await Promise.all([change ? cursor.update({ ...cursor.value, ...change }) : cursor.delete(), transaction.done]);
+      return;
+    }
+    cursor = await cursor.continue();
+  }
+  await transaction.done;
+  throw new Error('Missing local meal');
+}
+
+export async function clearLocalHistory(schoolId: string) {
+  const db = await database();
+  const transaction = db.transaction(['meals', 'acceptances'], 'readwrite');
+  const completion = transaction.done.catch(() => {});
+  try {
+    const privateAcceptances = new Set<string>();
+    let meal = await transaction.objectStore('meals').openCursor();
+    while (meal) {
+      if (isLocalHistoryMeal(meal.value, schoolId)) await meal.delete();
+      else if (meal.value.acceptanceId) privateAcceptances.add(meal.value.acceptanceId);
+      meal = await meal.continue();
+    }
+    let acceptance = await transaction.objectStore('acceptances').openCursor();
+    while (acceptance) {
+      if (acceptance.value.schoolId === schoolId && !privateAcceptances.has(acceptance.value.id)) await acceptance.delete();
+      acceptance = await acceptance.continue();
+    }
+  } catch (failure) {
+    try { transaction.abort(); } catch {}
+    await completion;
+    throw failure;
+  }
+  await transaction.done;
 }
