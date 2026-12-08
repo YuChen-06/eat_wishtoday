@@ -1,0 +1,4 @@
+ALTER TABLE "admin_audit_events" DROP CONSTRAINT "admin_audit_action_ck";--> statement-breakpoint
+ALTER TABLE "admin_audit_events" DROP CONSTRAINT "admin_audit_resource_ck";--> statement-breakpoint
+ALTER TABLE "admin_audit_events" ADD CONSTRAINT "admin_audit_action_ck" CHECK ("admin_audit_events"."action" IN ('create','update','archive','restore','enable','disable','price.create','schedule.replace','exception.create','media.attach','media.update','media.detach','submission.accept','submission.reject','announcement.create','announcement.update'));--> statement-breakpoint
+ALTER TABLE "admin_audit_events" ADD CONSTRAINT "admin_audit_resource_ck" CHECK ("admin_audit_events"."resource_type" IN ('campus','canteen','floor','stall','dish','offering','price','schedule','exception','media','submission','announcement'));

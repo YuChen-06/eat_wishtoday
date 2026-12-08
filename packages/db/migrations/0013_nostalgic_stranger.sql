@@ -1,0 +1,2 @@
+ALTER TABLE "offerings" ADD COLUMN "pricing_mode" text DEFAULT 'fixed' NOT NULL;--> statement-breakpoint
+ALTER TABLE "offerings" ADD CONSTRAINT "offering_pricing_mode_ck" CHECK ("offerings"."pricing_mode" IN ('fixed','variable'));

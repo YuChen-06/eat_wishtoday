@@ -1,0 +1,84 @@
+# Eat WishToday
+
+Eat WishToday is a campus dining app with a React/PWA client, Fastify API, and PostgreSQL.
+
+The Web app supports anonymous menu browsing, meal decisions, device-local history and favorites, and an operations Admin. Development catalog data is synthetic and does not represent a real campus menu.
+
+## Requirements
+
+- Node.js 24 or newer
+- npm 10 or newer
+- Docker Compose
+
+## Quick start
+
+```bash
+npm ci
+test -f .env || cp .env.example .env
+```
+
+Set a local `POSTGRES_PASSWORD` and use the same credentials in `DATABASE_URL` and `TEST_DATABASE_URL`. Then start the development services and initialize the database:
+
+```bash
+docker compose --env-file .env config --quiet
+docker compose --env-file .env up -d --wait
+npm run db:migrate
+npm run db:seed
+npm run dev
+```
+
+Open the Vite development app at `http://127.0.0.1:5173`. It proxies `/api` to the local Fastify server on port `3001` by default. PostgreSQL binds to loopback only. Compose reuses its named PostgreSQL volume; do not remove it to fix routine startup problems.
+
+If a GUI loads `compose.yaml`, give it the project directory and its `.env`, or select that file in the GUI's Compose environment settings. A GUI launched separately does not inherit variables exported in your terminal. If loading fails with `POSTGRES_PASSWORD` missing, run `config --quiet` as shown above. A GUI action that only starts an existing container uses the environment stored when that container was created.
+
+If this checkout already has a custom Compose project, set `COMPOSE_PROJECT_NAME` in `.env` to that project name before starting services. Keep the password that matches the existing database. Compose project names determine which named volume is used.
+
+For the built, revision-checked preview, use `npm run preview`. It builds, applies incremental migrations, safely replaces only a preview process owned by this checkout, starts API and Web, and checks their runtime identity. Default listener is local. For intentional device testing from other networks, set `PREVIEW_HOST=0.0.0.0` in `.env` before running the preview. This exposes anonymous development content on every host interface; publish no real user data or production secrets there. Port ownership and public reachability still depend on host firewall, NAT, and network policy.
+
+Direct HTTP IP preview is for anonymous browsing. Credential login and PWA validation require `http://localhost:58366` or an HTTPS origin. Admin sign-in and writes use the exact `BETTER_AUTH_URL` origin. `AUTH_TRUSTED_ORIGINS` configures legacy HENAU sessions. See [production topology and status](docs/deployment-cloudflare.md).
+
+Anonymous browsing needs no school or mail credentials. New draws use offerings whose supply hours cover the moment of the draw. The Web refreshes displayed prices on foreground return and every five minutes while visible and online. `/admin` uses a dedicated password and session configured separately from student accounts. See [Admin authentication](docs/authentication.md) and [credential operations](docs/admin-credential-operations.md).
+
+Admin uses a dedicated password account. Follow the credential operation guide
+after the API has migrated the database:
+
+```bash
+credential-source | \
+  node apps/api/dist/auth/admin-credential-command.js create OPERATOR_USERNAME
+```
+
+Replace `credential-source` with the command that reads from your password
+manager. The password is read from stdin. Rotate or revoke accounts with the same
+command and see [Admin credential operations](docs/admin-credential-operations.md)
+for deployment details. The Admin entry is `/admin`.
+
+## Checks
+
+```bash
+git config core.hooksPath .githooks   # once per clone: pre-push runs npm run check
+npm run check
+npm run typecheck
+npm test
+npm run build
+npm run test:e2e
+npm run api:check -w @eat/api
+npm run preview:smoke
+```
+
+Integration/E2E tests create isolated databases and need a PostgreSQL role that can create databases. Playwright Chromium is required. WebKit tests run when its browser is installed; on Ubuntu without root, `scripts/install-webkit-libs.sh` extracts the missing runtime libraries into the Playwright cache. `npm run dev:doctor` checks Node/npm, local environment shape, optional HENAU renewal settings, database/migration health, preview identity, and exact auth origins without printing secrets.
+
+## API contract
+
+Fastify route schemas are the source of truth for the public API. `npm run api:spec` regenerates [docs/openapi.json](docs/openapi.json), and `npm run api:check` fails when the checked-in contract is stale; `npm run check` includes that gate. Raw API documentation stays disabled in production unless `API_DOCS_ENABLED=true` is set deliberately.
+
+## Project docs
+
+- [Roadmap](ROADMAP.md)
+- [Docs index](docs/README.md)
+- [Architecture](docs/architecture.md)
+- [Decisions](docs/decisions.md)
+- [Docker deployment](docs/deployment-docker.md)
+- [Cloudflare pilot deployment](docs/deployment-cloudflare.md)
+- [Research references](refs/README.md)
+
+Development and review take place on [GitHub](https://github.com/YuChen-06/eat_wishtoday). See the [contribution guide](CONTRIBUTING.md). This project is MIT licensed. See [LICENSE](LICENSE). It started from https://github.com/Bistu-OSSDT-2026/eat-what-today, whose license notice is retained.

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Local gate before pushing; enable once per clone: git config core.hooksPath .githooks
+exec npm run check

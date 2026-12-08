@@ -1,0 +1,9 @@
+﻿schemaVersion,campusName,canteenName,floorName,stallName,stallId,dishKey,dishName,pricingMode,price,currency,enabled
+1,龙子湖校区,南校区一食堂,3层,4号 鑫烫功夫麻辣烫,,longzihu-c1-f3-w4-malatang,麻辣烫,variable,,CNY,true
+1,龙子湖校区,南校区一食堂,3层,4号 鑫烫功夫麻辣烫,,longzihu-c1-f3-w4-malaban,麻辣拌,variable,,CNY,true
+1,龙子湖校区,南校区一食堂,3层,26号 东北黏糊面,,longzihu-c1-f3-w26-nianhu-mian,黏糊面,fixed,12.00,CNY,true
+1,龙子湖校区,南校区一食堂,3层,26号 东北黏糊面,,longzihu-c1-f3-w26-luxiang-ban-mian,卤香拌面,fixed,7.80,CNY,true
+1,龙子湖校区,南校区一食堂,3层,27号 学苑香炒菜,,longzihu-c1-f3-w27-shi-yuan-zi-xuan,十元自选,fixed,10.00,CNY,true
+1,龙子湖校区,南校区一食堂,3层,28号 小农螺蛳粉,,longzihu-c1-f3-w28-luosifen,螺蛳粉,fixed,11.00,CNY,true
+1,龙子湖校区,南校区一食堂,3层,30号 特色盖浇饭,,longzihu-c1-f3-w30-jidan-lachang-chaofan,鸡蛋腊肠炒饭,fixed,11.00,CNY,true
+1,龙子湖校区,南校区一食堂,3层,30号 特色盖浇饭,,longzihu-c1-f3-w30-laoganma-chaofan,老干妈炒饭,fixed,9.00,CNY,true

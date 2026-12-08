@@ -1,0 +1,4 @@
+ALTER TABLE "meal_logs" DROP CONSTRAINT "meal_source_ck";--> statement-breakpoint
+ALTER TABLE "meal_logs" ADD COLUMN "source_local_id" uuid;--> statement-breakpoint
+CREATE UNIQUE INDEX "meal_local_import_uq" ON "meal_logs" USING btree ("user_id","source_local_id") WHERE "meal_logs"."source_local_id" IS NOT NULL;--> statement-breakpoint
+ALTER TABLE "meal_logs" ADD CONSTRAINT "meal_source_ck" CHECK (("meal_logs"."source" IN ('acceptance','anonymous-import') AND (("meal_logs"."source" = 'acceptance' AND "meal_logs"."acceptance_id" IS NOT NULL AND "meal_logs"."source_local_id" IS NULL) OR ("meal_logs"."source" = 'anonymous-import' AND "meal_logs"."acceptance_id" IS NULL AND "meal_logs"."source_local_id" IS NOT NULL))) OR ("meal_logs"."source" = 'manual' AND "meal_logs"."acceptance_id" IS NULL AND "meal_logs"."source_local_id" IS NULL));

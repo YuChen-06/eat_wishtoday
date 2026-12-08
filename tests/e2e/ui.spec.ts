@@ -1,0 +1,248 @@
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
+
+
+async function screenshot(page: Page, info: TestInfo, name: string) {
+  const path = info.outputPath(`${name}.png`);
+  await page.screenshot({ path, fullPage: true, animations: 'disabled' });
+  await info.attach(name, { path, contentType: 'image/png' });
+}
+async function noOverflow(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-10-12T04:00:00Z'));
+});
+
+for (const width of [360, 390, 430, 768, 1280]) for (const colorScheme of ['light', 'dark'] as const) {
+  test(`student shell ${width}px ${colorScheme}`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: width >= 768 ? 900 : 844 });
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    const errors: string[] = [];
+    const meRequests: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('request', request => { if (new URL(request.url()).pathname === '/api/v1/me') meRequests.push(request.method()); });
+    await page.route('**/api/auth/get-session', route => route.fulfill({ json: null }));
+    await page.goto('/');
+    await expect(page.getByTestId('draw')).toBeEnabled();
+    const drawBox = await page.getByTestId('draw').boundingBox();
+    expect(drawBox).not.toBeNull();
+    expect(drawBox!.y + drawBox!.height).toBeLessThan(844);
+    const navigation = page.getByRole('navigation', { name: '主要导航' });
+    await expect(navigation.getByRole('link')).toHaveCount(3);
+    for (const link of await navigation.getByRole('link').all()) {
+      const box = await link.boundingBox();
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+      expect(box!.width).toBeGreaterThanOrEqual(44);
+      const icon = await link.locator('svg').boundingBox();
+      expect(icon!.width).toBeGreaterThanOrEqual(22);
+      expect(icon!.width).toBeLessThanOrEqual(26);
+    }
+    await noOverflow(page);
+    const contrasts = await page.evaluate(() => {
+      const styles = getComputedStyle(document.documentElement);
+      const luminance = (name: string) => {
+        const value = styles.getPropertyValue(name).trim().replace('#', '');
+        const hex = value.length === 3 ? [...value].map(char => char + char).join('') : value;
+        const values = [0, 2, 4].map(index => parseInt(hex.slice(index, index + 2), 16) / 255).map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
+        return values[0]! * .2126 + values[1]! * .7152 + values[2]! * .0722;
+      };
+      return [['--color-text', '--color-bg'], ['--color-text-secondary', '--color-surface'], ['--color-on-primary', '--color-primary'], ['--color-warning', '--color-warning-container'], ['--color-danger', '--color-danger-container'], ['--color-control-border', '--color-surface']].map(([a, b]) => {
+        const first = luminance(a!), second = luminance(b!);
+        return (Math.max(first, second) + .05) / (Math.min(first, second) + .05);
+      });
+    });
+    for (const contrast of contrasts.slice(0, -1)) expect(contrast).toBeGreaterThanOrEqual(4.5);
+    expect(contrasts.at(-1)).toBeGreaterThanOrEqual(3);
+    await screenshot(page, info, 'decide');
+    await navigation.getByRole('link', { name: '发现', exact: true }).click();
+    await expect.poll(() => page.locator('.offering-card').count()).toBeGreaterThan(2);
+    await noOverflow(page);
+    await screenshot(page, info, 'explore');
+    await navigation.getByRole('link', { name: '历史', exact: true }).click();
+    await expect(page.getByRole('link', { name: '去选一餐' })).toBeVisible();
+    await expect(page.getByRole('status', { name: '正在加载' })).toHaveCount(0);
+    await noOverflow(page);
+    await screenshot(page, info, 'history-empty');
+    await navigation.getByRole('link', { name: '决定', exact: true }).click();
+    await page.getByTestId('draw').click();
+    await page.getByTestId('accept').click();
+    await page.getByRole('dialog').getByTestId('record-meal').click();
+    await expect(page.getByTestId('meal-history-record')).toHaveCount(1);
+    await noOverflow(page);
+    await screenshot(page, info, 'history-record');
+    expect(errors).toEqual([]);
+    expect(meRequests).toEqual([]);
+  });
+}
+
+test.describe('intercepted visual states', () => {
+  // SW intercepts cannot be overridden by page.route; offline integration stays in vertical-slice.spec.ts.
+  test.use({ serviceWorkers: 'block' });
+
+test('loading and resolved-empty screens stay separate; keyboard dialog closes with Escape', async ({ page }, info) => {
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/v1/bootstrap', async route => { await held; await route.continue(); });
+  await page.goto('/history');
+  await expect(page.getByRole('status', { name: '正在加载' })).toBeVisible();
+  await expect(page.getByRole('link', { name: '去选一餐' })).toHaveCount(0);
+  await screenshot(page, info, 'history-loading');
+  release();
+  await expect(page.getByRole('link', { name: '去选一餐' })).toBeVisible();
+  await expect(page.getByRole('status', { name: '正在加载' })).toHaveCount(0);
+  await page.getByRole('link', { name: '去选一餐' }).click();
+  await expect(page.getByTestId('draw')).toBeEnabled();
+  for (let tab = 0; tab < 16 && !await page.getByTestId('draw').evaluate(node => node === document.activeElement); tab++) await page.keyboard.press('Tab');
+  await expect(page.getByTestId('draw')).toBeFocused();
+  const outline = await page.getByTestId('draw').evaluate(node => getComputedStyle(node).outlineStyle);
+  expect(outline).not.toBe('none');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByTestId('draw')).toBeFocused();
+  await page.route('**/api/v1/offerings?*', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), items: [], nextCursor: null } });
+  });
+  await page.reload();
+  await expect(page.getByTestId('draw')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '当前校区暂无菜单' })).toBeVisible();
+  await expect(page.getByText('正在更新菜单…', { exact: true })).toHaveCount(0);
+  await screenshot(page, info, 'decide-empty');
+  await page.getByRole('link', { name: '发现', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '当前校区暂无菜单' })).toBeVisible();
+  await screenshot(page, info, 'explore-empty');
+});
+
+test('failed refresh keeps the saved revision until a live catalog succeeds', async ({ page }) => {
+  await page.route('**/api/auth/get-session', route => route.fulfill({ json: null }));
+  await page.goto('/');
+  await expect(page.getByTestId('draw')).toBeEnabled();
+  await page.route('**/api/v1/offerings?*', route => route.abort());
+  await page.reload();
+  const cachedStatus = page.getByRole('status').filter({ hasText: '当前使用离线菜单' });
+  await expect(cachedStatus).toBeVisible();
+  await expect(page.getByText('菜单已更新。', { exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('draw')).toBeEnabled();
+
+  await page.route('**/api/v1/offerings?*', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, headers: { ...response.headers(), 'x-catalog-source': 'cache' }, json: { ...await response.json(), catalogRevision: '999', items: [], nextCursor: null } });
+  });
+  const staleResponse = page.waitForResponse(response => response.headers()['x-catalog-source'] === 'cache');
+  await cachedStatus.getByRole('button', { name: '重新加载' }).click();
+  await staleResponse;
+  await expect(cachedStatus).toBeVisible();
+  await expect(page.getByTestId('draw')).toBeEnabled();
+  await expect(page.getByText('菜单已更新。', { exact: true })).toHaveCount(0);
+
+  await page.route('**/api/v1/offerings?*', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), catalogRevision: '999', items: [], nextCursor: null } });
+  });
+  await cachedStatus.getByRole('button', { name: '重新加载' }).click();
+  await expect(cachedStatus).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '当前校区暂无菜单' })).toBeVisible();
+  await expect(page.getByText('菜单已更新。', { exact: true })).toBeVisible();
+});
+
+test('a cold catalog failure offers retry without presenting an empty menu', async ({ page }) => {
+  await page.route('**/api/v1/offerings?*', route => route.abort());
+  await page.goto('/');
+  const alert = page.getByRole('alert').filter({ hasText: '菜单暂时无法加载' });
+  await expect(alert).toBeVisible();
+  await expect(page.getByRole('heading', { name: /暂无/ })).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: '当前使用离线菜单' })).toHaveCount(0);
+  await page.unroute('**/api/v1/offerings?*');
+  await alert.getByRole('button', { name: '重试' }).click();
+  await expect(page.getByTestId('draw')).toBeEnabled();
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`long Chinese names at largest text size ${colorScheme}`, async ({ page }, info) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await page.addInitScript(() => localStorage.setItem('eat-wishtoday.appearance.v1', JSON.stringify({ textSize: 'largest' })));
+    const longName = '龙子湖校区南区学生食堂三楼本地特色餐饮示范窗口';
+    await page.route('**/api/v1/bootstrap', async route => {
+      const response = await route.fetch();
+      const bootstrap = await response.json();
+      bootstrap.campuses[0].name = longName;
+      await route.fulfill({ response, json: bootstrap });
+    });
+    await page.route('**/api/v1/offerings?*', async route => {
+      const response = await route.fetch();
+      const catalog = await response.json();
+      catalog.items[0] = { ...catalog.items[0], dishName: `${longName}手工牛肉烩面`, canteenName: longName, stallName: longName, pricingMode: 'variable' };
+      await route.fulfill({ response, json: catalog });
+    });
+    await page.goto('/');
+    for (const width of [360, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      const draw = page.getByTestId('draw');
+      await expect(draw).toBeEnabled();
+      const drawBox = await draw.boundingBox();
+      expect(drawBox!.y + drawBox!.height).toBeLessThan(760);
+      await noOverflow(page);
+      await page.screenshot({ path: info.outputPath(`decide-${width}.png`) });
+      await page.getByRole('link', { name: '发现', exact: true }).click();
+      await expect(page.getByRole('heading', { name: `${longName}手工牛肉烩面` })).toBeVisible();
+      await expect(page.getByText('价格以现场为准').first()).toBeVisible();
+      await noOverflow(page);
+      await page.screenshot({ path: info.outputPath(`explore-${width}.png`) });
+      await page.getByRole('link', { name: '决定', exact: true }).click();
+    }
+  });
+}
+
+});
+
+test('anonymous catalog renders while session lookup is pending', async ({ page }) => {
+  const privateRequests: string[] = [];
+  const unexpectedErrors: string[] = [];
+  page.on('request', request => { if (['/api/v1/me', '/api/v1/auth/providers'].includes(new URL(request.url()).pathname)) privateRequests.push(request.url()); });
+  page.on('pageerror', error => unexpectedErrors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') unexpectedErrors.push(message.text()); });
+  const session = Promise.withResolvers<void>();
+  await page.route('**/api/auth/get-session', async route => { await session.promise; await route.fulfill({ json: null }); });
+  try {
+    await page.goto('/explore');
+    await expect(page.getByRole('heading', { name: '看看有什么' })).toBeVisible();
+    await expect(page.locator('.offering-card').first()).toBeVisible();
+    await expect(page.getByRole('link', { name: '设置', exact: true })).toBeVisible();
+  } finally { session.resolve(); }
+  expect(privateRequests).toEqual([]);
+  expect(unexpectedErrors).toEqual([]);
+});
+
+
+test('closed-time empty state offers all menus without making closed offerings selectable', async ({ page }, info) => {
+  await page.clock.setFixedTime(new Date('2026-10-10T16:00:00Z'));
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: '当前时段暂无已确认可售菜品' })).toBeVisible();
+  await expect(page.getByTestId('draw')).toHaveCount(0);
+  await screenshot(page, info, 'closed-time-decide');
+  await page.getByRole('button', { name: '查看全部菜单' }).click();
+  await expect.poll(() => page.locator('.offering-card').count()).toBeGreaterThan(3);
+  await expect(page.getByRole('button', { name: '当前可选' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.unavailable-label').first()).toBeVisible();
+  await expect(page.locator('.offering-card').first().locator('.offering-card-content')).toBeEnabled();
+  await screenshot(page, info, 'closed-time-all-menus');
+});
+
+test('cloud history failure keeps local records without claiming successful sync', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('draw')).toBeEnabled();
+  await page.getByTestId('draw').click();
+  await page.getByTestId('accept').click();
+  await page.getByRole('dialog').getByTestId('record-meal').click();
+  await expect(page.getByTestId('meal-history-record')).toHaveCount(1);
+  await page.route('**/api/auth/get-session', route => route.fulfill({ json: { user: { emailVerified: false }, session: {} } }));
+  await page.route('**/api/v1/me', route => route.fulfill({ json: { schoolId: '00000000-0000-4000-8000-000000000001', defaultCampusId: null } }));
+  await page.route('**/api/v1/meal-logs?*', route => route.fulfill({ status: 503, json: { title: 'Unavailable' } }));
+  await page.reload();
+  await expect(page.getByText('账号历史暂未完整加载', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('meal-history-record')).toHaveCount(1);
+  await expect(page.getByText('已同步到账号。', { exact: true })).toHaveCount(0);
+});

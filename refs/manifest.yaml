@@ -1,0 +1,31 @@
+repositories:
+  - name: Taro_HungryTurntable
+    url: https://github.com/jujubefoxx/Taro_HungryTurntable.git
+    commit: 2c16564a47d259aff28b94d5b7d5af3038f4a931
+    license: NOASSERTION
+    purpose: Decision wheel interaction and local candidate rules
+    notes: No license file found at review; research only, do not copy source.
+  - name: PeterPlate
+    url: https://github.com/icssc/PeterPlate.git
+    commit: 3ec00a00feb78eccfadf78ea28916baec3b37162
+    license: MIT
+    purpose: Campus dining domain, menus, ratings, and mobile Web patterns
+    notes: Study design and data boundaries; reassess before any code reuse.
+  - name: react-admin
+    url: https://github.com/marmelab/react-admin.git
+    commit: f1213e048d60d83df74900b2fc8415fd3287610c
+    license: MIT
+    purpose: Desktop admin CRUD, data/auth providers, and access-control research
+    notes: Research only. OSS access-control primitives are available; ra-rbac is Enterprise Edition and not included.
+  - name: vite-plugin-pwa
+    url: https://github.com/vite-pwa/vite-plugin-pwa.git
+    commit: c1412b6b72f4d41ae953ad8095b28a374f69bcbc
+    license: MIT
+    purpose: Vite PWA service-worker lifecycle, update prompts, and offline browser tests
+    notes: Research only. Does not provide account isolation, sync, conflict handling, or business authorization.
+  - name: henau-microservice
+    commit: a8ff750581e9a4e2b6570d93b2823d1a39b52ac8
+    branch: dev
+    license: NOASSERTION
+    purpose: School SSO reference — authorize URL, scope, identity fields, and legacy token/userinfo calls
+    notes: Historical internal reference. ThinkPHP 5 campus service app. LICENSE.txt is only the ThinkPHP framework's Apache-2.0 notice; no project-level license was found, so research only, do not copy source. Uses the legacy appid/secret GET access_token/userinfo API; our integration stays on the documented Native Style open_access_token/open_userinfo contract recorded in docs/decisions.md.

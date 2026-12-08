@@ -1,0 +1,161 @@
+# Cloudflare pilot deployment
+
+Public pilot: <https://eat.ychub.xyz> (Cloudflare proxied, standard HTTPS).
+Admin UI: <https://eat.ychub.xyz/admin> behind Cloudflare Access. On December 8,
+2026, the proxied DNS record and existing ingress matched the old deployment,
+while the Tunnel had zero connections and the public origin was unavailable.
+
+## Topology
+
+- Cloudflare Tunnel `eat-wishtoday` runs as the `tunnel` Compose service
+  (profile `tunnel`, `cloudflare/cloudflared:2026.10.5`).
+- The existing production ingress points to `http://127.0.0.1:18081`. When
+  restoring with this candidate, the approved ingress must point to
+  `http://127.0.0.1:8081` inside the Web container's network namespace. The
+  Compose `tunnel` service shares that namespace. This listener uses a valid
+  `CF-Connecting-IP` from the connector. The host-published loopback port
+  `18081` uses its TCP peer and ignores incoming visitor headers. `WEB_PORT`
+  changes only this direct host port. The private ingress stays on `8081`.
+- DNS: proxied CNAME `eat` -> `<tunnel-id>.cfargotunnel.com`.
+- Access app: self-hosted `eat.ychub.xyz/admin`, one-time PIN identity provider,
+  24-hour session, policy allows the authorized operator. The student app and
+  `/api/*` stay public.
+- Origin: Docker Compose project `eat-wishtoday` from
+  [`compose.deploy.yaml`](../compose.deploy.yaml): PostgreSQL, API on the private
+  bridge, nginx Web on `127.0.0.1:18081`. The API trusts only the pinned web
+  proxy (`172.31.0.10`); nginx resolves the API through Docker DNS.
+- Store production settings in `.env.deploy` (ignored, mode 600) and pass it
+  with `--env-file`. Set `PUBLIC_URL=https://eat.ychub.xyz` so Compose can
+  derive `BETTER_AUTH_URL`. The deployment example and Compose default publish
+  the direct Web listener at `127.0.0.1:18081`.
+
+## Restart and upgrade
+
+Use the approved GitHub checkout from the [release workflow](github-workflow.md).
+Set `BUILD_REVISION` to the approved commit before building.
+
+```bash
+test "$(git rev-parse HEAD)" = "${BUILD_REVISION:?Set the approved commit SHA}" || exit 1
+docker compose --env-file .env.deploy -f compose.deploy.yaml \
+  --profile tunnel config --quiet
+docker compose --env-file .env.deploy -f compose.deploy.yaml \
+  --profile tunnel up -d --build --wait
+# After replacing the Web container, recreate the connector in its namespace.
+docker compose --env-file .env.deploy -f compose.deploy.yaml \
+  --profile tunnel up -d --force-recreate --no-deps tunnel
+
+# TUNNEL_TOKEN is stored in .env.deploy (ignored, mode 600).
+```
+
+Migrations run in the API entrypoint before the server starts. Check the local
+origin and runtime revision on the deployment host:
+
+```bash
+direct=$(docker compose --env-file .env.deploy -f compose.deploy.yaml port web 80)
+curl --noproxy '*' -fsS -o /dev/null -H 'Host: eat.ychub.xyz' "http://$direct/"
+curl --noproxy '*' -fsS -H 'Host: eat.ychub.xyz' "http://$direct/api/v1/runtime"
+```
+
+After an upgrade or rollback that replaces Web, recreate the connector using
+the `--force-recreate --no-deps tunnel` command. Check that the connector shares
+the current Web container's network namespace and that its private ingress
+answers with the expected runtime revision:
+
+```bash
+web=$(docker compose --env-file .env.deploy -f compose.deploy.yaml ps -q web)
+connector=$(docker compose --env-file .env.deploy -f compose.deploy.yaml --profile tunnel ps -q tunnel)
+test "$(docker inspect --format '{{.HostConfig.NetworkMode}}' "$connector")" = "container:$web"
+docker compose --env-file .env.deploy -f compose.deploy.yaml exec -T web \
+  wget -qO- --header='Host: eat.ychub.xyz' \
+  --header='CF-Connecting-IP: 192.0.2.1' http://127.0.0.1:8081/api/v1/runtime
+```
+
+Run the [database and catalog checks](deployment-docker.md#release-verification)
+after a restore or initialization. Before approving public traffic, verify a
+live Tunnel connection, then check the homepage, `/api/v1/runtime`, and
+`/api/v1/bootstrap` over HTTPS through the real Tunnel. Verify that an anonymous
+request to `/admin` reaches Access, that an authorized operator can reach the
+Admin sign-in page, and that the independent Admin session and catalog grant
+still control access to Admin API data.
+
+## Backup
+
+```bash
+docker compose --env-file .env.deploy -f compose.deploy.yaml exec -T db \
+  pg_dump -U eat -d eat --format=custom > eat-$(date +%F).dump
+```
+
+Restore into a fresh database with `pg_restore --no-owner --no-privileges`.
+The pre-cutover dump from the old host database is kept in `.local/` during the
+pilot.
+
+## Verification log
+
+### 2026-11-02 — HENAU-only build
+
+- Deployed runtime code `649e419c140b` with the `tunnel` profile (later docs
+  and test-tooling commits do not change the image). `https://eat.ychub.xyz/`
+  returns 200; `/api/v1/runtime` and the `build-revision` meta tag both report
+  `649e419c140b`; `/api/v1/auth/providers` returns `{"henau":true}`.
+  `--remove-orphans` removed the pre-G Mailpit container.
+- `node scripts/preview-browser-smoke.mjs https://eat.ychub.xyz` passes at
+  360, 430, and 1280 px: no page errors, no failed application requests, and
+  no anonymous `/api/v1/me` request. The production browser run ignores the
+  blocked Cloudflare Insights beacon and Cloudflare's 503 answers to
+  speculative SPA prefetches (`cf-speculation-refused`); neither is an
+  application failure.
+- Sign-in start is wired: `POST /api/auth/sign-in/social` returns a school
+  authorize URL whose `redirect_uri` is
+  `https://eat.ychub.xyz/api/auth/callback/henau`.
+- Blocker: the school test application rejects that
+  callback with `{"status":"error","data":"redirect_uri 参数错误"}`. Its allowed
+  redirect hosts covered only local development addresses. Public HENAU login
+  stayed unavailable pending school approval of
+  `https://eat.ychub.xyz/api/auth/callback/henau` to that application.
+
+### 2026-10-30 — pre-HENAU pilot
+
+- `https://eat.ychub.xyz/` -> 200 through Cloudflare; build revision
+  `3f33f9e`; assets proxied and cached.
+- `/api/v1/runtime` -> 200, `cache-control: no-store`; nginx replaces the
+  forwarded chain with Cloudflare's `CF-Connecting-IP`, preserving per-client
+  rate limits behind the tunnel.
+- `/admin` -> 302 to the Access login page without an Access session.
+- MCP `initialize` and `tools/list` succeed; the endpoint exposes `docs`, `search`, `execute`, and `whoami`.
+- Public pages render at 390 px and 1280 px with no horizontal overflow and no
+  axe WCAG A/AA violations; the only console error is a blocked Cloudflare
+  Insights beacon in the local test network.
+- Existing database data was dumped and restored before cutover; the temporary
+  verification account was removed.
+- The HENAU sign-in bullet in this entry could not be reproduced on the
+  runtime deployed on 2026-11-02 (providers still reported
+  `emailPassword:true`), so the 2026-11-02 entry supersedes it.
+
+## MCP and API access
+
+The account-scoped hosted MCP endpoint is `https://mcp.cloudflare.com/mcp`
+(streamable HTTP). Initialize it with an `Authorization: Bearer <token>` header;
+the token must be an account API token with the permissions needed for the
+relevant zone, Tunnel, and Access resources. Keep the token in the operator's
+local MCP/Claude configuration or an ignored environment file; never commit it
+or paste it into a browser page. MCP is an operator convenience only: the
+pilot's runtime health does not depend on it.
+
+The `cloudflare` and `cloudflare-one` skills under the agent skill directory
+describe product selection and Access configuration. This repository does not
+vendor them. `cf`/`wrangler` are not required for the current host; Tunnel and
+Access are managed through the dashboard, REST API, or MCP.
+
+## Limits
+
+- The tunnel is a Docker service with `restart: unless-stopped`; start it once
+  with `--profile tunnel`. No host `cloudflared` process is required.
+- Cloudflare Access currently names one owner email. Add members before sharing
+  the Admin UI.
+- Public sign-in is paused. Anonymous browsing requires no school or mail
+  credentials. Keep the existing `BETTER_AUTH_SECRET`, `ADMIN_AUTH_SECRET`,
+  and `PUBLIC_URL` on upgrade. Cloudflare Access gates the Admin entry, while
+  the application independently authenticates the Admin password session and
+  checks its current catalog grant. HENAU renewal remains optional compatibility
+  support for already-linked accounts and requires school callback approval.
+- Object storage, off-host backups, and monitoring remain open.

@@ -1,0 +1,2 @@
+CREATE INDEX "meals_offering_date_idx" ON "meal_logs" USING btree ("school_id","offering_id","occurred_at");--> statement-breakpoint
+CREATE INDEX "ratings_offering_status_idx" ON "ratings" USING btree ("school_id","offering_id","status");

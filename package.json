@@ -1,0 +1,49 @@
+{
+  "name": "eat-what-today",
+  "version": "1.0.0",
+  "description": "Campus dining decision web app with API and admin",
+  "scripts": {
+    "build:packages": "npm run build -w @eat/contracts && npm run build -w @eat/decision-engine && npm run build -w @eat/db",
+    "typecheck": "npm run build:packages && npm run typecheck --workspaces --if-present",
+    "api:spec": "npm run build:packages && npm run api:spec -w @eat/api",
+    "api:check": "npm run build:packages && npm run api:check -w @eat/api",
+    "check": "npm run typecheck && npm run api:check -w @eat/api && node --test scripts/preview-smoke.test.mjs scripts/dev-doctor.test.mjs scripts/ops.test.mjs && node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --project unit",
+    "build": "npm run build:packages && npm run build -w @eat/api && npm run build -w @eat/web",
+    "dev": "npm run build:packages && concurrently --kill-others \"npm run dev -w @eat/api\" \"npm run dev -w @eat/web\"",
+    "test:unit": "npm run build:packages && node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --project unit",
+    "test": "npm run build:packages && node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run",
+    "test:e2e": "node scripts/run-e2e.mjs",
+    "db:generate": "npm run generate -w @eat/db",
+    "db:migrate": "node --env-file-if-exists=.env --import tsx packages/db/src/migrate.ts",
+    "db:seed": "node --env-file-if-exists=.env --import tsx packages/db/src/seed.ts",
+    "admin:grant": "node --env-file-if-exists=.env scripts/grant-catalog-admin.mjs",
+    "ops": "node --env-file-if-exists=.env scripts/ops.mjs",
+    "benchmark": "node --env-file-if-exists=.env --import tsx scripts/benchmark-platform.mts",
+    "preview": "node scripts/preview.mjs",
+    "preview:smoke": "node --env-file-if-exists=.env scripts/preview-smoke.mjs",
+    "dev:doctor": "npm run build:packages --silent && node --env-file-if-exists=.env scripts/dev-doctor.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "",
+  "dependencies": {},
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "vitest": "5.0.3",
+    "@playwright/test": "1.64.0",
+    "tsx": "4.23.15",
+    "concurrently": "10.0.6",
+    "@types/node": "22.20.5"
+  },
+  "private": true,
+  "engines": { "node": ">=24" },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "allowScripts": {
+    "esbuild@0.18.20": true,
+    "esbuild@0.25.12": true,
+    "esbuild@0.28.2": true
+  }
+}
