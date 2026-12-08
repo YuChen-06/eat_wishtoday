@@ -4,13 +4,13 @@ import { Link } from 'react-router';
 import { readAppearancePreferences, saveAppearancePreferences, type Accent, type Appearance, type AppearancePreferences, type TextSize } from './appearance';
 import { SelectField } from './ui/SelectField';
 
-const accents: { id: Accent; label: string; swatch: string }[] = [
-  { id: 'jade', label: '玉色', swatch: '#22614b' },
-  { id: 'ocean', label: '海蓝', swatch: '#155e75' },
-  { id: 'iris', label: '鸢尾', swatch: '#5b4b9a' },
-  { id: 'amber', label: '琥珀', swatch: '#854d0e' },
-  { id: 'rose', label: '蔷薇', swatch: '#9f1239' },
-  { id: 'graphite', label: '石墨', swatch: '#444c55' },
+const accents: { id: Accent; label: string }[] = [
+  { id: 'jade', label: '青玉' },
+  { id: 'ocean', label: '海蓝' },
+  { id: 'iris', label: '鸢尾' },
+  { id: 'amber', label: '暖砂' },
+  { id: 'rose', label: '蔷薇' },
+  { id: 'graphite', label: '石墨' },
 ];
 
 export function AppearancePage() {
@@ -39,7 +39,7 @@ export function AppearancePage() {
       ]}/>
       <fieldset className="accent-fieldset"><legend>强调色</legend><div className="accent-options">
         {accents.map(accent => <button key={accent.id} type="button" className="accent-option" aria-pressed={preferences.accent === accent.id} onClick={() => setAccent(accent.id)}>
-          <span className="accent-swatch" style={{ backgroundColor: accent.swatch }} aria-hidden="true">{preferences.accent === accent.id && <Check size={16}/>}</span><span>{accent.label}</span>
+          <span className="accent-swatch" data-accent={accent.id} aria-hidden="true">{preferences.accent === accent.id && <Check size={16}/>}</span><span>{accent.label}</span>
         </button>)}
       </div></fieldset>
     </article>

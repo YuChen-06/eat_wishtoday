@@ -5,6 +5,7 @@ describe('appearance preferences', () => {
   it('falls back independently for invalid stored values', () => {
     expect(parseAppearancePreferences('{"appearance":"sepia","accent":"ocean"}')).toEqual({ appearance: 'system', accent: 'ocean', textSize: 'standard' });
     expect(parseAppearancePreferences('{broken')).toEqual(DEFAULT_APPEARANCE);
+    expect(parseAppearancePreferences('{"appearance":"dark","accent":["ocean"],"textSize":["largest"]}')).toEqual({ ...DEFAULT_APPEARANCE, appearance: 'dark' });
   });
 
   it('resolves system appearance from the current OS preference', () => {

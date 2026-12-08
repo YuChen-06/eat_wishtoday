@@ -11,8 +11,8 @@ export function parseAppearancePreferences(value: string | null): AppearancePref
     const parsed = JSON.parse(value ?? 'null') as Record<string, unknown> | null;
     return {
       appearance: parsed?.appearance === 'light' || parsed?.appearance === 'dark' ? parsed.appearance : 'system',
-      accent: ['jade', 'ocean', 'iris', 'amber', 'rose', 'graphite'].includes(String(parsed?.accent)) ? parsed!.accent as Accent : 'jade',
-      textSize: ['standard','larger','largest'].includes(String(parsed?.textSize)) ? parsed!.textSize as TextSize : 'standard',
+      accent: ['jade', 'ocean', 'iris', 'amber', 'rose', 'graphite'].some(accent => accent === parsed?.accent) ? parsed!.accent as Accent : 'jade',
+      textSize: parsed?.textSize === 'larger' || parsed?.textSize === 'largest' ? parsed.textSize : 'standard',
     };
   } catch { return DEFAULT_APPEARANCE; }
 }
@@ -33,7 +33,8 @@ function applyAppearancePreferences(preferences: AppearancePreferences): void {
   root.dataset.accent = preferences.accent;
   root.dataset.textSize = preferences.textSize;
   root.dataset.theme = theme;
-  root.style.colorScheme = theme;
+  root.style.removeProperty('color-scheme');
+  root.style.removeProperty('background-color');
   const color = getComputedStyle(root).getPropertyValue('--color-bg').trim();
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
 }

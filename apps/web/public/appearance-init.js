@@ -3,19 +3,20 @@
   const root = document.documentElement;
   let appearance = 'system';
   let accent = 'jade';
+  let textSize = 'standard';
   try {
     const saved = JSON.parse(localStorage.getItem(key) || 'null');
     if (saved?.appearance === 'light' || saved?.appearance === 'dark') appearance = saved.appearance;
     if (['jade', 'ocean', 'iris', 'amber', 'rose', 'graphite'].includes(saved?.accent)) accent = saved.accent;
+    if (['larger', 'largest'].includes(saved?.textSize)) textSize = saved.textSize;
   } catch {}
-  const dark = appearance === 'dark' || (appearance === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const theme = appearance === 'dark' || (appearance === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
   root.dataset.appearance = appearance;
   root.dataset.accent = accent;
-  root.dataset.theme = dark ? 'dark' : 'light';
-  root.style.colorScheme = dark ? 'dark' : 'light';
-  const surfaces = {
-    jade: ['#f5f7f6', '#111b16'], ocean: ['#f3f8fa', '#101a1e'], iris: ['#f7f5fb', '#18151e'],
-    amber: ['#fbf7f0', '#1c1810'], rose: ['#fcf5f6', '#1c1418'], graphite: ['#f5f6f7', '#15191d'],
-  };
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', surfaces[accent][dark ? 1 : 0]);
+  root.dataset.textSize = textSize;
+  root.dataset.theme = theme;
+  root.style.colorScheme = theme;
+  const canvas = root.style.getPropertyValue(`--canvas-${theme}`);
+  root.style.backgroundColor = canvas;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', canvas);
 })();
