@@ -68,7 +68,7 @@ export function AnnouncementsPage() {
           <label>内容<textarea required maxLength={500} value={form.message} onChange={event => set('message')(event.target.value)}/></label>
           <div className="announcement-window"><label>开始时间<input type="datetime-local" value={form.startsAt} onChange={event => set('startsAt')(event.target.value)}/></label><label>结束时间<input type="datetime-local" value={form.endsAt} onChange={event => set('endsAt')(event.target.value)}/></label></div>
           <label>CTA 文案（可选）<input maxLength={40} value={form.ctaLabel} onChange={event => set('ctaLabel')(event.target.value)}/></label>
-          <label>站内路径（可选）<input maxLength={200} placeholder="/feedback" value={form.ctaPath} onChange={event => set('ctaPath')(event.target.value)}/></label>
+          <label>站内路径（可选）<input maxLength={200} placeholder="/explore" value={form.ctaPath} onChange={event => set('ctaPath')(event.target.value)}/></label>
           <label className="checkbox-label"><input role="switch" type="checkbox" checked={form.dismissible} onChange={event => set('dismissible')(event.target.checked)}/>允许用户关闭</label>
           <label className="checkbox-label"><input role="switch" type="checkbox" checked={form.enabled} onChange={event => set('enabled')(event.target.checked)}/>启用</label>
           <div className="announcement-preview"><small>预览</small><strong>{form.title || '公告标题'}</strong><p>{form.message || '公告内容'}</p>{form.ctaLabel && <span>{form.ctaLabel}</span>}</div>

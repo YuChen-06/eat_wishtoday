@@ -8,7 +8,7 @@ Catalog and scoped Admin RBAC, daily exclusions, favorites, meal history with co
 
 ## Now
 
-The local MVP candidate supports anonymous browsing and draws from confirmed supply windows, with independent password Admin. The isolated LAN directory contains 13 offerings at 龙子湖校区 / 学生一食堂 / 3层. Supply hours and current prices still need operating confirmation. See [the November 25, 2026 pilot release record](docs/data/henau-longzihu-canteen1-floor3-reviewed.md#2026-11-25-线上发布).
+The local MVP candidate centers on anonymous menu browsing, draws from confirmed supply windows, daily exclusions, and device-local meal history. Settings adds appearance and local data controls. Accounts, favorites, sharing, and cloud sync are outside the student MVP. The separate password Admin maintains the catalog. The isolated LAN directory contains 13 offerings at 龙子湖校区 / 学生一食堂 / 3层. Supply hours and current prices still need operating confirmation. See [the November 25, 2026 pilot release record](docs/data/henau-longzihu-canteen1-floor3-reviewed.md#2026-11-25-线上发布).
 
 ## Open for production
 

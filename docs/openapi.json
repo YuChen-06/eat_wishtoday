@@ -364,6 +364,7 @@
                   "ctaPath": {
                     "anyOf": [
                       {
+                        "description": "Public student route: /explore, /history or /offerings/{id}.",
                         "maxLength": 200,
                         "type": "string"
                       },
@@ -704,6 +705,7 @@
                   "ctaPath": {
                     "anyOf": [
                       {
+                        "description": "Public student route: /explore, /history or /offerings/{id}.",
                         "maxLength": 200,
                         "type": "string"
                       },

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Offering } from '@eat/contracts';
 import { fetchCampusCatalog } from '../api';
-import { errorMessage } from '../api-client';
 import { readCatalog, writeCatalog } from '../offline/storage';
 
 type CatalogSource = 'network' | 'cache' | 'none';
@@ -9,18 +8,18 @@ type CatalogSource = 'network' | 'cache' | 'none';
 type Options = {
   schoolId?: string;
   campusId: string;
-  onNotice: (message: string | null) => void;
-  onReconnect?: () => void;
+  onNotice?: (message: string) => void;
 };
 
 const emptyOfferings: Offering[] = [];
 const refreshInterval = 5 * 60_000;
 
-export function useCatalog({ schoolId, campusId, onNotice, onReconnect }: Options) {
+export function useCatalog({ schoolId, campusId, onNotice }: Options) {
   const [offerings, setOfferings] = useState<Offering[]>([]);
   const [scope, setScope] = useState('');
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [storageError, setStorageError] = useState('');
   const [catalogSource, setCatalogSource] = useState<CatalogSource>('none');
   const [cachedAt, setCachedAt] = useState<string | null>(null);
   const [online, setOnline] = useState(navigator.onLine);
@@ -30,10 +29,10 @@ export function useCatalog({ schoolId, campusId, onNotice, onReconnect }: Option
   const key = schoolId && campusId ? `${schoolId}:${campusId}` : '';
 
   useEffect(() => {
-    const update = () => { setOnline(navigator.onLine); reload(); if (navigator.onLine) onReconnect?.(); };
+    const update = () => { setOnline(navigator.onLine); reload(); };
     window.addEventListener('online', update); window.addEventListener('offline', update);
     return () => { window.removeEventListener('online', update); window.removeEventListener('offline', update); };
-  }, [onReconnect, reload]);
+  }, [reload]);
 
   useEffect(() => {
     if (!key || !online || catalogLoading) return;
@@ -49,10 +48,13 @@ export function useCatalog({ schoolId, campusId, onNotice, onReconnect }: Option
     const { signal } = controller;
     async function load(schoolId: string) {
       const switchingScope = loadedScope.current !== key;
-      setScope(key); setCatalogLoading(true); setCatalogError(null);
+      setScope(key); setCatalogLoading(true); setCatalogError(null); setStorageError('');
       if (switchingScope) { loadedScope.current = ''; setOfferings(emptyOfferings); setCatalogSource('none'); setCachedAt(null); }
       try {
-        const cached = await readCatalog(schoolId, campusId);
+        const cached = await readCatalog(schoolId, campusId).catch(() => {
+          if (!signal.aborted) setStorageError('无法读取本机菜单缓存。');
+          return null;
+        });
         if (signal.aborted) return;
         if (cached && switchingScope) { loadedScope.current = key; setOfferings(cached.offerings); setCachedAt(cached.cachedAt); setCatalogSource('cache'); }
         if (cached && !navigator.onLine) { setCatalogSource('cache'); return; }
@@ -62,22 +64,24 @@ export function useCatalog({ schoolId, campusId, onNotice, onReconnect }: Option
           const fromCache = live.fromCache || !navigator.onLine;
           if (fromCache && cached) { setCatalogSource('cache'); return; }
           const stamp = live.generatedAt;
-          if (!fromCache) await writeCatalog({ schoolId, campusId, offerings: live.items, cachedAt: stamp, catalogRevision: live.catalogRevision, timezone: live.timezone, nextCursor: null });
-          if (signal.aborted) return;
           loadedScope.current = key;
           setOfferings(live.items); setCachedAt(stamp); setCatalogSource(fromCache ? 'cache' : 'network');
-          if (!fromCache && cached && cached.catalogRevision !== live.catalogRevision) onNotice('菜单已更新。');
+          if (!fromCache) {
+            if (cached && cached.catalogRevision !== live.catalogRevision) onNotice?.('菜单已更新。');
+            await writeCatalog({ schoolId, campusId, offerings: live.items, cachedAt: stamp, catalogRevision: live.catalogRevision, timezone: live.timezone, nextCursor: null })
+              .catch(() => { if (!signal.aborted) setStorageError('无法保存离线菜单。'); });
+          }
         } catch (failure) {
           if (signal.aborted) return;
-          if (!cached) throw failure;
+          if (!cached && loadedScope.current !== key) throw failure;
           setCatalogSource('cache');
         }
-      } catch (failure) { if (!signal.aborted) setCatalogError(errorMessage(failure)); }
+      } catch { if (!signal.aborted) setCatalogError('菜单暂时无法加载，请检查网络后重试。'); }
       finally { if (!signal.aborted) setCatalogLoading(false); }
     }
     void load(schoolId); return () => controller.abort();
   }, [schoolId, campusId, key, refresh, onNotice]);
 
-  if (scope !== key) return { offerings: emptyOfferings, catalogLoading: !!key, catalogError: null, catalogSource: 'none' as const, cachedAt: null, online, reload, refresh };
-  return { offerings, catalogLoading: catalogLoading && catalogSource === 'none', catalogError, catalogSource, cachedAt, online, reload, refresh };
+  if (!key || scope !== key) return { offerings: emptyOfferings, catalogLoading: !!key, catalogError: null, catalogSource: 'none' as const, cachedAt: null, online, reload, storageError: '' };
+  return { offerings, catalogLoading: catalogLoading && catalogSource === 'none', catalogError, catalogSource, cachedAt, online, reload, storageError };
 }

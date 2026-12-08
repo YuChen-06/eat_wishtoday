@@ -1,36 +1,140 @@
-import {expect,test} from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-test('owners can correct meal time and delete history from the compact record menu',async({page})=>{
-  await page.setViewportSize({width:390,height:844});await page.addInitScript(()=>{document.cookie='session=synthetic-session; path=/; SameSite=Lax';});
-  await page.route('**/api/v1/auth/providers',route=>route.fulfill({json:{henau: true}}));
-  await page.route('**/api/auth/get-session',route=>route.fulfill({json:{user:{emailVerified:true},session:{}}}));
-  await page.route('**/api/v1/me',route=>route.fulfill({json:{id:'00000000-0000-4000-8000-000000000071',schoolId:'00000000-0000-4000-8000-000000000001',nickname:'测试用户',defaultCampusId:null,revision:1,email:'test@example.invalid',schoolIdentityProvider:null}}));
-  const target={id:'00000000-0000-4000-8000-000000000061',schoolId:'00000000-0000-4000-8000-000000000001',dishId:'00000000-0000-4000-8000-000000000051',dishName:'番茄鸡蛋盖浇饭',stallId:'00000000-0000-4000-8000-000000000041',stallName:'家常小炒',campusId:'00000000-0000-4000-8000-000000000011',campusName:'北校区',canteenId:'00000000-0000-4000-8000-000000000021',canteenName:'林荫餐厅',floorId:'00000000-0000-4000-8000-000000000031',floorLabel:'1层',price:'8.50',currency:'CNY',availability:'available',enabled:true,schedules:[],exceptions:[]};
-  await page.route('**/api/v1/offerings?*',route=>route.fulfill({json:{items:[target],nextCursor:null,catalogRevision:'1',generatedAt:'2026-10-10T04:00:00.000Z',timezone:'Asia/Shanghai'}}));
-  const id='00000000-0000-4000-8000-000000001700';let current={id,source:'manual',acceptanceId:null,occurredAt:'2026-10-10T04:00:00.000Z',recordedAt:'2026-10-10T04:01:00.000Z',revision:1,snapshot:{schemaVersion:1,schoolId:'00000000-0000-4000-8000-000000000001',offering:null,label:'手动记录',price:null,currency:'CNY',priceSource:'user-entered',timezone:'Asia/Shanghai',localDate:'2026-10-10'}};
-  await page.route('**/api/v1/meal-logs?*',route=>route.fulfill({json:{items:[current],nextCursor:null}}));
-  await page.route(`**/api/v1/meal-logs/${id}`,async route=>{if(route.request().method()==='PATCH'){const headers=route.request().headers();const change=route.request().postDataJSON();if(change.offeringId){expect(headers['if-match']).toBe('"1"');expect(change.offeringId).toBe(target.id);current={...current,revision:2,snapshot:{...current.snapshot,offering:target,label:target.dishName,price:target.price,priceSource:'historical'}};}else{expect(headers['if-match']).toBe('"2"');expect(change).toHaveProperty('occurredAt');current={...current,occurredAt:'2026-10-09T04:00:00.000Z',revision:3,snapshot:{...current.snapshot,localDate:'2026-10-09'}};}await route.fulfill({json:current});return;}if(route.request().method()==='DELETE'){expect(route.request().headers()['if-match']).toBe('"3"');await route.fulfill({status:204,body:''});return;}await route.fulfill({status:200,json:current});});
-  await page.goto('/history');await expect(page.getByTestId('meal-history-record')).toHaveCount(1);
-  const menu=page.locator('.history-menu');await menu.locator('summary').click();await page.getByRole('button',{name:'更正菜品'}).click();await expect(page.getByRole('heading',{name:'更正菜品'})).toBeVisible();await page.getByLabel('搜索菜品或窗口').fill(target.dishName);await page.getByRole('button').filter({hasText:target.dishName}).last().click();await page.getByRole('button',{name:'保存更正'}).click();await expect(page.getByText(target.dishName).first()).toBeVisible();
-  if(!await menu.evaluate(element=>(element as HTMLDetailsElement).open))await menu.locator('summary').click();await page.getByRole('button',{name:'修改时间'}).click();await expect(page.getByRole('heading',{name:'修改用餐时间'})).toBeVisible();await page.locator('#history-time').fill('2026-10-09T12:00');await page.getByRole('button',{name:'保存时间'}).click();await expect(page.getByText('10月9日')).toBeVisible();
-  if(!await menu.evaluate(element=>(element as HTMLDetailsElement).open))await menu.locator('summary').click();await page.getByRole('button',{name:'删除记录'}).click();await expect(page.getByRole('alertdialog')).toBeVisible();await page.getByRole('button',{name:'确认删除'}).click();await expect(page.getByTestId('meal-history-record')).toHaveCount(0);
+const school = '00000000-0000-4000-8000-000000000001';
+const offer = '00000000-0000-4000-8000-000000000061';
+
+async function fillMeal(page: Page, name: string, price: string) {
+  await page.getByRole('button', { name: '补记一餐' }).click();
+  await page.getByRole('button', { name: '按名称补记' }).click();
+  await page.getByLabel('菜名').fill(name);
+  await page.getByLabel('价格（选填）').fill(price);
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-10-12T04:00:00Z'));
 });
 
-test('history fallback entries without a server revision do not offer server mutations',async({page})=>{
-  await page.addInitScript(()=>{document.cookie='session=synthetic-session; path=/; SameSite=Lax';});
-  await page.route('**/api/v1/auth/providers',route=>route.fulfill({json:{henau: true}}));
-  await page.route('**/api/auth/get-session',route=>route.fulfill({json:{user:{emailVerified:true},session:{}}}));
-  await page.route('**/api/v1/me',route=>route.fulfill({json:{id:'00000000-0000-4000-8000-000000000071',schoolId:'00000000-0000-4000-8000-000000000001',nickname:'测试用户',defaultCampusId:null,revision:1,email:'test@example.invalid',schoolIdentityProvider:null}}));
-  await page.route('**/api/v1/meal-logs?*',route=>route.fulfill({json:{items:[{id:'00000000-0000-4000-8000-000000001720',source:'manual',acceptanceId:null,occurredAt:'2026-10-10T04:00:00.000Z',recordedAt:'2026-10-10T04:01:00.000Z',snapshot:{schemaVersion:1,schoolId:'00000000-0000-4000-8000-000000000001',offering:null,label:'本机同步历史',price:null,currency:'CNY',priceSource:'user-entered',timezone:'Asia/Shanghai',localDate:'2026-10-10'}}],nextCursor:null}}));
-  await page.goto('/history');await expect(page.getByTestId('meal-history-record')).toContainText('本机同步历史');await expect(page.locator('.history-menu')).toHaveCount(0);
+test('local meals can be added, edited, cancelled and deleted across reloads', async ({ page }) => {
+  await page.goto('/history');
+  await fillMeal(page, '小碗牛肉烩面', '12.50');
+  await page.getByRole('button', { name: '保存用餐记录' }).click();
+  const row = page.getByTestId('meal-history-record');
+  await expect(row).toContainText('小碗牛肉烩面');
+  await page.getByRole('button', { name: '编辑小碗牛肉烩面记录' }).click();
+  await page.getByLabel('菜名').fill('鸡丝烩面');
+  await page.getByLabel('价格（选填）').fill('11');
+  await page.getByLabel('用餐时间').fill('2026-10-11T11:30');
+  await page.getByRole('button', { name: '保存用餐记录' }).click();
+  await expect(row).toContainText('鸡丝烩面');
+  await page.reload();
+  await expect(row).toContainText('鸡丝烩面');
+  await expect(row).toContainText('11.00');
+  await expect(row.locator('time')).toHaveAttribute('datetime', '2026-10-11T03:30:00.000Z');
+  await page.getByRole('button', { name: '删除鸡丝烩面记录' }).click();
+  await expect(page.getByRole('alertdialog')).toContainText('无法恢复');
+  await page.getByRole('button', { name: '取消' }).click();
+  await expect(row).toHaveCount(1);
+  await page.getByRole('button', { name: '删除鸡丝烩面记录' }).click();
+  await page.getByRole('button', { name: '确认删除' }).click();
+  await expect(row).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: '还没有用餐记录' })).toBeVisible();
 });
 
-test('historical Offering keeps a compact unavailable notice beside its saved snapshot',async({page},info)=>{
-  await page.setViewportSize({width:390,height:844});await page.addInitScript(()=>{document.cookie='session=synthetic-session; path=/; SameSite=Lax';});
-  await page.route('**/api/v1/auth/providers',route=>route.fulfill({json:{henau: true}}));await page.route('**/api/auth/get-session',route=>route.fulfill({json:{user:{emailVerified:true},session:{}}}));
-  await page.route('**/api/v1/me',route=>route.fulfill({json:{id:'00000000-0000-4000-8000-000000000071',schoolId:'00000000-0000-4000-8000-000000000001',nickname:'测试用户',defaultCampusId:null,revision:1,email:'test@example.invalid',schoolIdentityProvider:null}}));await page.route('**/api/v1/me/favorites?*',route=>route.fulfill({json:{items:[],nextCursor:null}}));
-  const offering={id:'00000000-0000-4000-8000-000000000061',schoolId:'00000000-0000-4000-8000-000000000001',dishId:'00000000-0000-4000-8000-000000000051',dishName:'手工牛肉烩面',stallId:'00000000-0000-4000-8000-000000000041',stallName:'家常小炒',campusId:'00000000-0000-4000-8000-000000000011',campusName:'北校区',canteenId:'00000000-0000-4000-8000-000000000021',canteenName:'林荫餐厅',floorId:'00000000-0000-4000-8000-000000000031',floorLabel:'1层',price:'12.50',currency:'CNY',availability:'unavailable',enabled:true,schedules:[],exceptions:[]};
-  const meal={id:'00000000-0000-4000-8000-000000001710',source:'acceptance',acceptanceId:'00000000-0000-4000-8000-000000001711',occurredAt:'2026-10-09T04:00:00.000Z',recordedAt:'2026-10-09T04:01:00.000Z',revision:1,snapshot:{schemaVersion:1,schoolId:offering.schoolId,offering,label:offering.dishName,price:offering.price,currency:'CNY',priceSource:'historical',timezone:'Asia/Shanghai',localDate:'2026-10-09'}};
-  await page.route('**/api/v1/meal-logs?*',route=>route.fulfill({json:{items:[meal],nextCursor:null}}));await page.route(`**/api/v1/offerings/${offering.id}`,route=>route.fulfill({status:404,contentType:'application/problem+json',json:{title:'Not found',status:404,detail:'Offering not found',code:'offering_not_found'}}));await page.route(`**/api/v1/offerings/${offering.id}/me`,route=>route.fulfill({status:404,json:{title:'Not found'}}));
-  await page.goto('/history');await page.getByRole('link',{name:offering.dishName}).click();await expect(page.getByText(/以下保留历史快照/)).toBeVisible();await expect(page.getByRole('heading',{name:offering.dishName})).toBeVisible();await page.screenshot({path:info.outputPath('historical-offering-mobile.png'),fullPage:true});
+test('legacy anonymous snapshots stay editable and old account-owned meals stay private', async ({ page }, info) => {
+  const offering = { id: offer, schoolId: school, dishId: offer, dishName: '手工牛肉烩面', stallName: '家常小炒', campusName: '北校区', canteenName: '林荫餐厅', floorLabel: '1层', price: '12.50', currency: 'CNY', availability: 'unavailable' };
+  await page.route(`**/api/v1/offerings/${offer}`, route => route.fulfill({ status: 404, json: { detail: 'internal fixture message' } }));
+  await page.goto('/history');
+  await expect(page.getByRole('heading', { name: '还没有用餐记录' })).toBeVisible();
+  await page.evaluate(async ({ offering }) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('eat-wishtoday-anonymous-v1');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const tx = db.transaction('meals', 'readwrite');
+    const meal = { id: 'guest', schoolId: offering.schoolId, occurredAt: '2026-10-09T04:00:00.000Z', recordedAt: '2026-10-09T04:01:00.000Z', provenance: 'anonymous-local', snapshot: offering };
+    tx.objectStore('meals').put(meal, 'original-key');
+    tx.objectStore('meals').put({ ...meal, id: 'private', ownerUserId: 'old-account', snapshot: { ...offering, dishName: '旧账号私有餐' } }, 'private-key');
+    await new Promise<void>((resolve, reject) => { tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error); });
+    db.close();
+  }, { offering });
+  await page.reload();
+  await expect(page.getByTestId('meal-history-record')).toHaveCount(1);
+  await page.getByRole('button', { name: '编辑手工牛肉烩面记录' }).click();
+  await page.getByLabel('用餐时间').fill('2026-10-10T11:30');
+  await page.getByRole('button', { name: '保存用餐记录' }).click();
+  await page.getByRole('link', { name: '手工牛肉烩面', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('已下架或暂不可用');
+  await expect(page.getByText('用餐时的记录')).toBeVisible();
+  await expect(page.locator('.detail-price')).toContainText('12.50');
+  await expect(page.getByText('internal fixture message')).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('historical-offering-mobile.png') });
+});
+
+test('settings scopes confirmed history clearing and preference reset separately', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.getByRole('combobox', { name: '校区' }).click();
+  await page.getByRole('option', { name: '南校区' }).click();
+  await page.getByTestId('draw').click();
+  await page.getByTestId('accept').click();
+  await page.getByRole('dialog').getByTestId('record-meal').click();
+  await expect(page.getByTestId('meal-history-record')).toHaveCount(1);
+  await page.getByRole('link', { name: '决定', exact: true }).click();
+  await page.getByTestId('draw').click();
+  await page.getByTestId('accept').click();
+  await expect(page.getByRole('dialog').getByTestId('record-meal')).toBeEnabled();
+  await page.getByRole('button', { name: '关闭结果' }).click();
+
+  await page.getByRole('link', { name: '设置', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '关于项目' })).toBeVisible();
+  await page.getByRole('button', { name: '重置用餐偏好' }).click();
+  await page.getByRole('button', { name: '确认重置' }).click();
+  await expect(page.getByRole('combobox', { name: '校区' })).toContainText('北校区');
+  await page.getByRole('link', { name: '历史', exact: true }).click();
+  await expect(page.getByTestId('meal-history-record')).toHaveCount(1);
+  await page.getByRole('link', { name: '设置', exact: true }).click();
+  await page.getByRole('button', { name: '清除用餐记录' }).click();
+  await expect(page.getByRole('alertdialog')).toContainText('待记录的决定');
+  await page.evaluate(() => {
+    const original = IDBObjectStore.prototype.openCursor;
+    IDBObjectStore.prototype.openCursor = function (...args: Parameters<typeof original>) {
+      if (this.name === 'acceptances') { IDBObjectStore.prototype.openCursor = original; throw new DOMException('synthetic cursor failure', 'UnknownError'); }
+      return original.apply(this, args);
+    };
+  });
+  await page.getByRole('button', { name: '确认清除' }).click();
+  await expect(page.getByRole('alertdialog').getByRole('alert')).toContainText('无法更新本机数据');
+  await page.getByRole('button', { name: '取消' }).click();
+  await page.getByRole('link', { name: '历史', exact: true }).click();
+  await page.reload();
+  await expect(page.getByTestId('meal-history-record')).toHaveCount(1);
+  await page.getByRole('link', { name: '设置', exact: true }).click();
+  await page.getByRole('button', { name: '清除用餐记录' }).click();
+  await page.getByRole('button', { name: '确认清除' }).click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: '校区' })).toContainText('北校区');
+  await page.getByRole('link', { name: '决定', exact: true }).click();
+  await expect(page.getByText('已决定，待记录')).toHaveCount(0);
+  await page.getByRole('link', { name: '历史', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '还没有用餐记录' })).toBeVisible();
+});
+
+test('a failed local history write retains the draft for retry', async ({ page }) => {
+  await page.goto('/history');
+  await fillMeal(page, '红烧茄子', '7.00');
+  await page.evaluate(() => {
+    const original = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args: Parameters<typeof original>) {
+      if (this.name === 'meals') { IDBObjectStore.prototype.put = original; throw new DOMException('synthetic quota message', 'QuotaExceededError'); }
+      return original.apply(this, args);
+    };
+  });
+  await page.getByRole('button', { name: '保存用餐记录' }).click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('无法保存用餐记录，请检查本机存储后重试。');
+  await expect(page.getByText('synthetic quota message')).toHaveCount(0);
+  await expect(page.getByLabel('菜名')).toHaveValue('红烧茄子');
+  await page.getByRole('button', { name: '保存用餐记录' }).click();
+  await expect(page.getByTestId('meal-history-record')).toHaveCount(1);
 });

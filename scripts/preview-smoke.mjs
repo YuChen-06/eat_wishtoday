@@ -8,10 +8,9 @@ export async function previewSmoke(origin, expectedBuildRevision) {
   assert.ok(identity.buildRevision === null || typeof identity.buildRevision === 'string');
   assert.ok(Number.isFinite(Date.parse(identity.startedAt)));
   if (expectedBuildRevision) assert.equal(identity.buildRevision, expectedBuildRevision, 'API must run the expected build');
-  const providers = await fetch(new URL('/api/v1/auth/providers', origin), { signal: AbortSignal.timeout(5000) });
-  assert.equal(providers.status, 200, 'Preview must serve the current auth provider route');
-  const configuration = await providers.json();
-  assert.equal(typeof configuration.henau, 'boolean');
+  const admin = await fetch(new URL('/api/admin-auth/session', origin), { signal: AbortSignal.timeout(5000) });
+  assert.equal(admin.status, 401, 'Preview must reject an unauthenticated Admin session');
+  assert.match(admin.headers.get('cache-control') ?? '', /\bno-store\b/i, 'Preview must not cache Admin sessions');
   const bootstrap = await fetch(new URL('/api/v1/bootstrap', origin), { signal: AbortSignal.timeout(5000) });
   assert.equal(bootstrap.status, 200, 'Preview must proxy bootstrap');
   assert.ok(Array.isArray((await bootstrap.json()).campuses));
@@ -36,5 +35,5 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const origin = new URL(`http://${process.env.PREVIEW_HOST ?? '127.0.0.1'}`);
   origin.port = String(process.env.PREVIEW_PORT ?? 58366);
   await previewSmoke(process.argv[2] ?? origin);
-  console.log('Preview shell, providers and bootstrap smoke passed');
+  console.log('Preview shell, public catalog and Admin session boundary passed');
 }

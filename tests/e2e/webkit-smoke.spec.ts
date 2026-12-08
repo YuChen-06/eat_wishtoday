@@ -9,7 +9,7 @@ test('critical student shell smoke in WebKit', async ({ baseURL }) => {
   try {
     await page.clock.setFixedTime(new Date('2026-10-12T04:00:00Z'));
     await page.goto(baseURL!);
-    await expect(page.getByRole('heading', { name: '下一餐，轻松决定' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '下一餐，吃什么？' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: '主要导航' })).toBeVisible();
     await expect(page.getByRole('button', { name: '帮我选一餐' })).toBeEnabled();
     const campus = page.getByRole('combobox', { name: '校区' });
@@ -25,15 +25,10 @@ test('critical student shell smoke in WebKit', async ({ baseURL }) => {
     await search.fill('');
     const card = page.locator('.offering-card').first();
     await expect(card).toBeVisible();
-    const dish = await card.getByRole('heading').innerText();
-    await card.getByRole('button', { name: `收藏${dish}` }).click();
-    await expect(card.getByRole('button', { name: `取消收藏${dish}` })).toBeEnabled();
     await page.getByRole('link', { name: '决定', exact: true }).click();
-    await page.locator('.decision-scope summary').click();
-    await page.getByRole('button', { name: '只从收藏中选择' }).click();
     await page.getByTestId('draw').click();
     await expect(page.getByTestId('reroll')).toBeEnabled();
-    await expect(page.locator('.result-sheet .reel-dish')).toHaveText(dish);
+    const dish = await page.locator('.result-sheet .reel-dish').innerText();
     await page.getByTestId('accept').click();
     await page.getByRole('dialog').getByTestId('record-meal').click();
     await expect(page.getByTestId('meal-history-record')).toContainText(dish);

@@ -12,15 +12,15 @@ test('preview ownership recognizes the canonical launcher with optional Node env
   assert.equal(isOwnedPreview(root, root, ['node', 'scripts/other.mjs']), false);
 });
 
-test('runtime smoke accepts current API and rejects a stale provider route', async () => {
+test('runtime smoke checks the current API and unauthenticated Admin session boundary', async () => {
   let stale = false;
   const server = createServer((request, response) => {
     if (request.url === '/api/v1/runtime') {
       response.writeHead(200, { 'Content-Type': 'application/json' });
       response.end(JSON.stringify({ buildRevision: 'test-build', startedAt: new Date().toISOString() }));
-    } else if (request.url === '/api/v1/auth/providers') {
-      response.writeHead(stale ? 404 : 200, { 'Content-Type': 'application/json' });
-      response.end(JSON.stringify({ henau: false }));
+    } else if (request.url === '/api/admin-auth/session') {
+      response.writeHead(stale ? 404 : 401, { 'Cache-Control': 'no-store' });
+      response.end();
     } else if (request.url === '/api/v1/bootstrap') {
       response.writeHead(200, { 'Content-Type': 'application/json' });
       response.end(JSON.stringify({ campuses: [] }));
@@ -38,6 +38,6 @@ test('runtime smoke accepts current API and rejects a stale provider route', asy
     await previewSmoke(origin, 'test-build');
     await assert.rejects(previewSmoke(origin, 'stale-build'), /API must run the expected build/);
     stale = true;
-    await assert.rejects(previewSmoke(origin), /current auth provider route/);
+    await assert.rejects(previewSmoke(origin), /unauthenticated Admin session/);
   } finally { await new Promise(resolve => server.close(resolve)); }
 });

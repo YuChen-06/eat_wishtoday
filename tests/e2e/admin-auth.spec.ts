@@ -4,7 +4,8 @@ import { expect, test } from '@playwright/test';
 
 test.use({ trace: 'off' });
 
-test('Admin signs in with a provisioned password, writes an audited change and signs out', async ({ page, baseURL }) => {
+test('Admin signs in with a provisioned password, writes an audited change and signs out', async ({ page, baseURL }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   const databaseName = new URL(process.env.DATABASE_URL ?? 'postgres://localhost/').pathname;
   if (!/^\/stage03_e2e_[a-f0-9]{32}$/.test(databaseName)) throw new Error('Run via npm run test:e2e with an isolated test database');
   const username = `browser-admin-${randomUUID()}`;
@@ -22,8 +23,10 @@ test('Admin signs in with a provisioned password, writes an audited change and s
   await page.goto(path);
   await expect(page.getByRole('heading', { name: '运营后台登录' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: '管理导航' })).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('admin-password-login.png'), animations: 'disabled' });
   const before = await page.request.post('/api/v1/admin/catalog/dishes', { headers: { origin: baseURL! }, data: { name: 'Denied dish' } });
   expect(before.status()).toBe(401);
+  expect(before.headers()['cache-control']).toContain('no-store');
 
   await page.getByLabel('用户名').fill(username.toUpperCase());
   await page.getByLabel('密码').fill(randomBytes(32).toString('base64url'));
@@ -37,8 +40,17 @@ test('Admin signs in with a provisioned password, writes an audited change and s
   const cookie = (await page.context().cookies()).find(item => item.name === 'eat-admin.session_token');
   expect(cookie ? { httpOnly: cookie.httpOnly, secure: cookie.secure, sameSite: cookie.sameSite, path: cookie.path } : null)
     .toEqual({ httpOnly: true, secure: false, sameSite: 'Strict', path: '/api/' });
+  const session = await page.request.get('/api/admin-auth/session');
+  expect(session.status()).toBe(204);
+  expect(session.headers()['cache-control']).toContain('no-store');
   await page.reload();
   await expect(page.getByRole('heading', { name: '菜品', exact: true })).toBeVisible();
+  await expect(page.getByRole('row').nth(1)).toBeVisible();
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
+    await page.screenshot({ path: info.outputPath(`admin-catalog-${colorScheme}.png`), animations: 'disabled' });
+  }
 
   const dish = `后台测试菜品 ${randomUUID()}`;
   await page.getByRole('button', { name: '新建菜品' }).click();
@@ -55,4 +67,5 @@ test('Admin signs in with a provisioned password, writes an audited change and s
   await expect(page.getByRole('heading', { name: '运营后台登录' })).toBeVisible();
   const replay = await page.request.get('/api/admin-auth/session', { headers: { cookie: `${cookie!.name}=${cookie!.value}` } });
   expect(replay.status()).toBe(401);
+  expect(replay.headers()['cache-control']).toContain('no-store');
 });

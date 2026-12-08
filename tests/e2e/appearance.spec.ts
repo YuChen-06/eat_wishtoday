@@ -57,8 +57,7 @@ test('appearance follows system and rejects invalid storage', async ({ page }) =
 
 test('anonymous users can change and persist appearance with keyboard controls', async ({ page }, info) => {
   const privateRequests: string[] = [];
-  page.on('request', request => { if (new URL(request.url()).pathname === '/api/v1/me') privateRequests.push(request.method()); });
-  await page.route('**/api/auth/get-session', route => route.fulfill({ json: null }));
+  page.on('request', request => { if (/^\/api\/(?:auth|admin-auth|v1\/me)(?:\/|$)/.test(new URL(request.url()).pathname)) privateRequests.push(request.url()); });
   await page.goto('/');
   const settingsLink = page.getByRole('link', { name: '设置', exact: true });
   await expect(settingsLink).toBeVisible();
@@ -87,7 +86,6 @@ test('anonymous users can change and persist appearance with keyboard controls',
 
 
 test('standard and large text keep the settings and portal usable on phones', async ({ page }, info) => {
-  await page.route('**/api/auth/get-session', route => route.fulfill({ json: null }));
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/settings');
   const size = page.getByRole('combobox', { name: '文字大小' });
@@ -122,23 +120,10 @@ test('standard and large text keep the settings and portal usable on phones', as
   await expect(size).toHaveText('大字');
 });
 
-test('Account shows Admin entry only when server profile grants capability', async ({ page }) => {
-  await page.route('**/api/v1/auth/providers', route => route.fulfill({ json: { henau: true } }));
-  await page.route('**/api/auth/get-session', route => route.fulfill({ json: { user: { id: 'user-test' } } }));
-  await page.route('**/api/v1/bootstrap', route => route.fulfill({ json: { school: { id: 'school-test', name: '测试学校', timezone: 'Asia/Shanghai' }, campuses: [], catalogRevision: '1' } }));
-  await page.route('**/api/v1/me', route => route.fulfill({ json: { id: 'user-test', schoolId: 'school-test', nickname: '测试用户', defaultCampusId: null, revision: 1, email: null, schoolIdentityProvider: null, adminAccess: true } }));
-  await page.goto('/account');
-  await expect(page.getByRole('link', { name: '管理后台' })).toBeVisible();
-  await page.route('**/api/v1/me', route => route.fulfill({ json: { id: 'user-test', schoolId: 'school-test', nickname: '测试用户', defaultCampusId: null, revision: 1, email: null, schoolIdentityProvider: null, adminAccess: false } }));
-  await page.reload();
-  await expect(page.getByRole('link', { name: '管理后台' })).toHaveCount(0);
-});
-
 test('representative appearance screenshots cover mobile and desktop variants', async ({ page }, info) => {
   await page.clock.setFixedTime(new Date('2026-10-12T04:00:00Z'));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.route('**/api/auth/get-session', route => route.fulfill({ json: null }));
   await page.goto('/');
   const mobile = [
     { appearance: 'light', accent: 'jade', name: 'decide-jade-light-mobile' },
@@ -175,7 +160,7 @@ test('representative appearance screenshots cover mobile and desktop variants', 
   await page.getByTestId('accept').click();
   await result.getByTestId('record-meal').click();
   const toast = page.locator('.feedback-toast');
-  await expect(toast).toContainText('已保存用餐记录');
+  await expect(toast).toContainText('用餐记录已保存');
   await expect(toast).toHaveCSS('color-scheme', 'dark');
   await screenshot(page, info, 'decision-toast-iris-dark-large-mobile');
   await page.evaluate(storageKey => localStorage.setItem(storageKey, '{"appearance":"light","accent":"rose"}'), key);
