@@ -6,7 +6,7 @@ import { availabilityAt, localDateAt } from '@eat/decision-engine';
 import { fetchAnnouncements, type Announcement } from './api';
 import { AppShell } from './AppShell';
 import { DailyExclusions } from './DailyExclusions';
-import { exploreDecisionPath } from './decision-scope';
+import { decisionCanteenForRoute, exploreDecisionPath } from './decision-scope';
 import { ManualMealDialog } from './ManualMealDialog';
 import { toOfferingSnapshot, type OfferingSnapshot } from './offline/storage';
 import { DecideScreen, ExploreScreen, HistoryScreen } from './ProductScreens';
@@ -22,7 +22,7 @@ import { useFeedback } from './ui/Feedback';
 const OfferingDetailPage = lazy(() => import('./OfferingDetailPage').then(module => ({ default: module.OfferingDetailPage })));
 
 export function App() {
-  const { pathname } = useLocation();
+  const { pathname, search: routeSearch, hash } = useLocation();
   const navigate = useNavigate();
   const notify = useFeedback();
   const [actionError, setActionError] = useState<string | null>(null);
@@ -38,6 +38,7 @@ export function App() {
   const timezone = bootstrap?.school.timezone ?? 'Asia/Shanghai';
   const catalog = useCatalog({ schoolId, campusId, onNotice: notify });
   const history = useHistory(schoolId, notify);
+  const routeCanteenId = decisionCanteenForRoute(pathname, routeSearch);
   const currentOfferings = useMemo(() => catalog.offerings.map(offering => ({ ...offering, availability: availabilityAt(offering.schedules ?? [], offering.exceptions ?? [], timezone, now, offering.enabled) })), [catalog.offerings, timezone, now]);
   const decision = useDecision({ bootstrap, preferences, offerings: currentOfferings, now, history, updatePreferences, onNotice: message => { if (message) notify(message); }, onError: setActionError });
   const menuPage = pathname === '/' || pathname === '/explore';
@@ -52,6 +53,12 @@ export function App() {
     return () => { window.clearInterval(interval); window.removeEventListener('focus', update); };
   }, [pathname]);
 
+  useEffect(() => {
+    if (routeCanteenId && catalog.catalogSource === 'network' && !catalog.offerings.some(offering => offering.canteenId === routeCanteenId)) {
+      void navigate({ pathname, hash }, { replace: true });
+    }
+  }, [routeCanteenId, catalog.catalogSource, catalog.offerings, navigate, pathname, hash]);
+
   const canteens = [...new Map(currentOfferings.map(offering => [offering.canteenId, offering.canteenName])).entries()];
   const displayed = currentOfferings.filter(offering => (!availableOnly || offering.availability === 'available') && (!canteenId || offering.canteenId === canteenId) && `${offering.dishName} ${offering.stallName}`.toLowerCase().includes(search.trim().toLowerCase()));
   const catalogState = { catalogLoading: catalog.catalogLoading, catalogError: catalog.catalogError, catalogCount: currentOfferings.length };
@@ -59,8 +66,9 @@ export function App() {
   function draw() { const at = new Date(); setActionError(null); setNow(at); decision.draw(at); }
   function openDetail(offering: Offering) { navigate(`/offerings/${encodeURIComponent(offering.id)}`, { state: { snapshot: toOfferingSnapshot(offering) } }); }
   async function changeCampus(next: string) {
-    if (!preferences || !await updatePreferences({ ...preferences, campusId: next })) return;
+    if (!preferences || next === campusId || !await updatePreferences({ ...preferences, campusId: next })) return;
     setCanteenId(''); decision.setDecideCanteenId('');
+    if (routeCanteenId) void navigate({ pathname, hash }, { replace: true });
   }
 
   return <AppShell campuses={bootstrap?.campuses ?? []} campusId={campusId} onCampusChange={next => void changeCampus(next)}>
@@ -118,8 +126,9 @@ function CampusAnnouncement({ campusId }: { campusId: string }) {
     <summary><span>{announcement.title}</span><ChevronDown size={18} aria-hidden="true"/></summary>
     <p>{announcement.message}</p>
     {ctaPath && announcement.ctaLabel && <Link className="text-button" to={ctaPath}>{announcement.ctaLabel}</Link>}
-    {announcement.dismissible && <button type="button" className="announcement-dismiss" aria-label="关闭公告" onClick={() => {
+    {announcement.dismissible && <button type="button" className="announcement-dismiss" aria-label="关闭公告" onClick={event => {
       try { localStorage.setItem(storageKey, revision); } catch {}
+      event.currentTarget.closest('main')?.focus({ preventScroll: true });
       setDismissed(dismissal);
     }}><X size={18} aria-hidden="true"/></button>}
   </details>;

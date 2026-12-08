@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test';
 
-test('only menu pages request and display a collapsed active campus announcement', async ({ page }) => {
+test('only menu pages request and display a collapsed active campus announcement', async ({ page }, info) => {
+  await page.setViewportSize({ width: 320, height: 700 });
   let requests = 0;
-  let notice = { id: 'notice', revision: 1, dismissible: false, title: '餐厅窗口调整公告', message: '一楼东侧窗口暂停营业。', ctaPath: '/feedback', ctaLabel: '提建议' };
+  const title = '关于北校区各食堂用餐高峰期间服务窗口临时调整及后续恢复安排的公告';
+  let notice = { id: 'notice', revision: 1, dismissible: false, title, message: '一楼东侧窗口暂停营业。', ctaPath: '/feedback', ctaLabel: '提建议' };
   let active = true;
   await page.route('**/api/v1/announcements?*', route => {
     requests++;
@@ -15,19 +17,31 @@ test('only menu pages request and display a collapsed active campus announcement
   expect(requests).toBe(0);
   await page.getByRole('link', { name: '决定', exact: true }).click();
   const summary = page.locator('.student-announcement summary');
-  await expect(summary).toHaveText('餐厅窗口调整公告');
+  await expect(summary).toHaveText(title);
+  const titleText = summary.locator('span');
+  await expect(titleText).toHaveCSS('text-overflow', 'ellipsis');
   await expect(page.getByText('一楼东侧窗口暂停营业。')).toBeHidden();
   await summary.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByText('一楼东侧窗口暂停营业。')).toBeVisible();
+  await expect(titleText).toHaveCSS('white-space', 'normal');
+  expect(await titleText.evaluate(node => node.scrollWidth)).toBe(await titleText.evaluate(node => node.clientWidth));
+  await page.screenshot({ path: info.outputPath('expanded-long-announcement-320.png') });
   await expect(page.getByRole('link', { name: '提建议' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '关闭公告' })).toHaveCount(0);
   notice = { ...notice, revision: 2, dismissible: true, ctaPath: '/explore', ctaLabel: '看菜单' };
   await page.reload();
   await summary.click();
-  await expect(page.getByRole('link', { name: '看菜单', exact: true })).toHaveAttribute('href', '/explore');
-  await page.getByRole('button', { name: '关闭公告' }).click();
+  const cta = page.getByRole('link', { name: '看菜单', exact: true });
+  await expect(cta).toHaveAttribute('href', '/explore');
+  await cta.focus();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: '关闭公告' })).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(summary).toHaveCount(0);
+  await expect(page.getByRole('main')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.decision-scope summary')).toBeFocused();
   await page.reload();
   await expect.poll(() => requests).toBe(3);
   await expect(summary).toHaveCount(0);

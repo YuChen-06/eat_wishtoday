@@ -32,7 +32,8 @@ export function useDecision({ bootstrap, preferences, offerings, now, history, u
   const [announcement, setAnnouncement] = useState('');
   const [saving, setSaving] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [decideCanteenId, setDecideCanteenId] = useState('');
+  const [requestedCanteenId, setDecideCanteenId] = useState('');
+  const decideCanteenId = requestedCanteenId && offerings.some(offering => offering.canteenId === requestedCanteenId) ? requestedCanteenId : '';
   const reelLocked = useRef(false);
   const reelGeneration = useRef(0);
   const [sessionId] = useState(randomUuid);

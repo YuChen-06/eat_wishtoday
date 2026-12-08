@@ -183,6 +183,81 @@ test('Explore filters stay local and Decide starts with all canteens', async ({ 
   await page.screenshot({ path: info.outputPath('offering-detail-signals.png'), fullPage: true });
 });
 
+test('Decide deep links survive a same-campus refresh and clear on campus switch', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/explore');
+  await expect(page.locator('.offering-card').first()).toBeVisible();
+  const campus = page.getByRole('combobox', { name: '校区', exact: true });
+  const canteen = page.getByRole('combobox', { name: '食堂', exact: true });
+  const scope = page.locator('.decision-scope summary');
+  const draw = page.getByTestId('draw');
+  await expect(campus).toContainText('北校区');
+  await canteen.click();
+  const option = page.getByRole('option').filter({ hasText: /北校区.*食堂/ }).first();
+  const canteenName = (await option.innerText()).trim();
+  await option.click();
+  await page.getByRole('button', { name: '从这个食堂帮我选' }).click();
+  await expect(scope).toContainText(canteenName);
+  const deepLink = page.url();
+  expect(new URL(deepLink).searchParams.get('canteenId')).toBeTruthy();
+  await page.reload();
+  await expect(page).toHaveURL(deepLink);
+  await expect(scope).toContainText(canteenName);
+  await expect(draw).toBeEnabled();
+
+  await campus.click();
+  await page.getByRole('option', { name: '南校区', exact: true }).click();
+  await expect(page).toHaveURL('/');
+  await page.reload();
+  await expect(campus).toContainText('南校区');
+  await expect(scope).toContainText('全部食堂');
+  await expect(draw).toBeEnabled();
+  await page.goto(deepLink);
+  await expect(draw).toBeEnabled();
+  await expect(page).toHaveURL('/');
+  await draw.click();
+  await expect(page.getByRole('dialog', { name: '抽取结果' })).toBeVisible();
+  await page.getByTestId('accept').click();
+  await expect(page.getByText('已决定，待记录')).toBeVisible();
+  const acceptances = await localRows(page, 'acceptances');
+  expect(acceptances.find(row => row.status === 'active')?.offering.campusId).toBe(south);
+
+  await page.goto('/?from=explore&canteenId=00000000-0000-4000-8000-000000000099');
+  await expect(draw).toBeEnabled();
+  await expect(page).toHaveURL('/');
+  await campus.click();
+  await page.getByRole('option', { name: '北校区', exact: true }).click();
+  await expect(campus).toContainText('北校区');
+  await page.goto(deepLink);
+  await expect(scope).toContainText(canteenName);
+  await expect(page).toHaveURL(deepLink);
+});
+
+test.describe('a canteen deep link with an unavailable menu', () => {
+  test.use({ serviceWorkers: 'block' });
+  test('keeps the selected canteen even when other canteens have candidates', async ({ page }) => {
+    const canteenId = '00000000-0000-4000-8000-000000000100';
+    const deepLink = `/?from=explore&canteenId=${canteenId}`;
+    await page.route('**/api/v1/offerings?*', async route => {
+      const response = await route.fetch();
+      const body = await response.json();
+      body.items = body.items.map((item: { canteenId: string }) => item.canteenId === canteenId ? { ...item, schedules: [], exceptions: [] } : item);
+      await route.fulfill({ response, json: body });
+    });
+    await page.goto(deepLink);
+    const scope = page.locator('.decision-scope summary');
+    const draw = page.getByTestId('draw');
+    await expect(page.getByText('当前食堂暂无可选菜品。')).toBeVisible();
+    await expect(scope).toContainText('北校区一食堂');
+    await expect(draw).toBeDisabled();
+    await expect(page).toHaveURL(deepLink);
+    await scope.click();
+    await page.getByRole('combobox', { name: '食堂', exact: true }).click();
+    await page.getByRole('option', { name: '全部食堂', exact: true }).click();
+    await expect(draw).toBeEnabled();
+  });
+});
+
 test('Admin password sign-in ignores legacy provider availability', async ({ page }) => {
   await page.route('**/api/v1/auth/providers', route => route.fulfill({ json: { henau: true } }));
   await page.goto('/admin?error=state_mismatch');

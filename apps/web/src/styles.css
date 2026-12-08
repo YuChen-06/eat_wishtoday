@@ -155,24 +155,11 @@ input[type=checkbox] { width: 20px; height: 20px; min-height: 20px; accent-color
 .price.price-unknown { color: var(--color-text-secondary); font-size: var(--type-secondary); font-weight: 500; }
 .offering-info .offering-location { margin-top: 2px; }
 .offering-info .unavailable-label { margin-top: var(--space-2); }
-.offering-list .favorite-button { border-color: transparent; border-radius: var(--radius-full, 999px); color: var(--color-text-secondary); }
-.offering-list .favorite-button[aria-pressed="true"] { color: var(--color-primary); }
-.offering-list .favorite-button:hover { background: var(--color-surface-container); }
-.offering-list .favorite-button:disabled { background: transparent; border-color: transparent; }
 .catalog-controls { grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
 .catalog-controls .select-trigger { max-width: 220px; }
 .catalog-controls .search-field { grid-column: 1 / -1; }
 .catalog-controls .catalog-filter-chips { grid-column: auto; }
-.favorite-button, .favorite-sheet-button { display: grid; place-items: center; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: transparent; color: var(--color-primary); }
-.secondary-button:disabled, .favorite-button:disabled, .favorite-sheet-button:disabled, .filter-chip:disabled { color: var(--color-text-secondary); background: var(--color-surface-container); border-color: var(--color-border); }
-.favorite-import { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin: 0 0 var(--space-3); padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-primary-container); }
-.favorite-import p { margin: 0; font-size: var(--type-secondary); }
-.favorite-import .secondary-button { width: auto; flex: none; }
-.unavailable-favorites { margin: 0 0 var(--space-4); padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
-.unavailable-favorites h2 { margin: 0 0 var(--space-2); font-size: var(--type-secondary); }
-.unavailable-favorites div { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); border-top: 1px solid var(--color-border); }
-.unavailable-favorites span, .unavailable-favorites small { display: block; }
-.unavailable-favorites small { color: var(--color-text-secondary); }
+.secondary-button:disabled, .filter-chip:disabled { color: var(--color-text-secondary); background: var(--color-surface-container); border-color: var(--color-border); }
 .unavailable-label { display: inline-block; color: var(--color-text-secondary); font-size: var(--type-caption); }
 .history-card { padding: var(--space-4); }
 .history-card time, .history-source { font-size: var(--type-caption); color: var(--color-text-secondary); }
@@ -198,7 +185,8 @@ input[type=checkbox] { width: 20px; height: 20px; min-height: 20px; accent-color
 .student-status { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 var(--space-2); padding-block: 0; }
 .student-announcement { margin-bottom: var(--space-3); }
 .student-announcement summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; gap: var(--space-2); cursor: pointer; font-size: var(--type-secondary); }
-.student-announcement summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.student-announcement summary span { min-width: 0; overflow-wrap: anywhere; }
+.student-announcement:not([open]) summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .student-announcement summary svg { flex: none; }
 .student-announcement[open] summary svg { transform: rotate(180deg); }
 .student-announcement p { margin: 0 0 var(--space-2); overflow-wrap: anywhere; white-space: pre-line; }
