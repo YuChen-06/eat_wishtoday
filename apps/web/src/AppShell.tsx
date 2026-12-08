@@ -22,6 +22,6 @@ export function AppShell({ children, campuses, campusId, onCampusChange }: Props
       </div>
     </header>
     <main id="main" tabIndex={-1}>{children}</main>
-    <nav className="bottom-navigation" aria-label="主要导航">{destinations.map(({ to, label, Icon }) => <NavLink to={to} end={to === '/'} key={to}><Icon size={24} aria-hidden="true"/><span>{label}</span></NavLink>)}</nav>
+    <nav className="bottom-navigation" aria-label="主要导航">{destinations.map(({ to, label, Icon }) => <NavLink to={to} end={to === '/'} key={to}><span className="navigation-icon" aria-hidden="true"><Icon size={24}/></span><span>{label}</span></NavLink>)}</nav>
   </div>;
 }

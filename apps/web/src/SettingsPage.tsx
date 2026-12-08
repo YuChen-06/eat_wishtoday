@@ -3,6 +3,7 @@ import { ConfirmLocalAction } from './ui/ConfirmLocalAction';
 
 export function SettingsPage({ canManage, onClearHistory, onResetPreferences }: { canManage: boolean; onClearHistory: () => Promise<void>; onResetPreferences: () => Promise<void> }) {
   return <div className="settings-page">
+    <div className="page-heading"><h1>设置</h1></div>
     <AppearancePage/>
     <section aria-labelledby="local-data-title">
       <h2 id="local-data-title">本机数据</h2>

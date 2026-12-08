@@ -88,6 +88,9 @@ test('anonymous users can change and persist appearance with keyboard controls',
 test('standard and large text keep the settings and portal usable on phones', async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/settings');
+  await expect(page.getByRole('heading', { name: '设置', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('navigation', { name: '主要导航' }).getByRole('link', { name: '决定', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: '返回首页', exact: true })).toHaveCount(0);
   const size = page.getByRole('combobox', { name: '文字大小' });
   for (const [textSize, label] of [['standard', '标准'], ['largest', '大字']]) {
     await size.click();
@@ -193,7 +196,7 @@ test('all accent and appearance pairs preserve computed WCAG contrast', async ({
         <tr data-row="selected" aria-selected="true"><td>目录 <span class="admin-status" data-status="archived">已归档</span></td></tr>
       </tbody></table>
       <div class="status-banner">提醒</div><div class="error-banner">错误<button class="text-button">重试</button></div><div class="notice">成功</div>
-      <div class="account-card"><input placeholder="搜索"><textarea placeholder="备注"></textarea>
+      <div style="background:var(--color-surface)"><input placeholder="搜索"><textarea placeholder="备注"></textarea>
         <button class="primary-button">抽取</button><button class="secondary-button">再试</button><button class="secondary-button danger-button">删除</button>
         <button class="select-trigger">外观模式</button><button class="filter-chip" aria-pressed="true">筛选</button>
       </div>
@@ -234,6 +237,9 @@ test('all accent and appearance pairs preserve computed WCAG contrast', async ({
     };
     const fixture = document.getElementById('contrast-fixture')!;
     const element = (selector: string) => fixture.querySelector(selector)!;
+    const navItem = document.querySelector('.bottom-navigation a')!;
+    navItem.classList.add('active');
+    const navMarker = navItem.querySelector('.navigation-icon')!;
     return ['light', 'dark'].flatMap(theme => swatches.map(swatch => {
       const accent = swatch.dataset.accent!;
       root.dataset.theme = theme;
@@ -254,6 +260,11 @@ test('all accent and appearance pairs preserve computed WCAG contrast', async ({
       for (const status of ['danger', 'warning', 'success']) roles([status], [`${status}-container`], 4.5);
       roles(['control-border', 'focus', 'primary', 'primary-hover'], [...surfaces, 'primary-container'], 3);
       roles(['surface'], ['control-border'], 3);
+      measure('selected navigation label', getComputedStyle(navItem).color, effectiveBackground(navItem), 4.5);
+      const markerStyle = getComputedStyle(navMarker);
+      measure('selected navigation icon', markerStyle.color, effectiveBackground(navMarker), 3);
+      measure('selected navigation edge / outside', markerStyle.borderTopColor, effectiveBackground(navItem), 3);
+      measure('selected navigation edge / inside', markerStyle.borderTopColor, effectiveBackground(navMarker), 3);
       for (const state of ['hover', 'selected']) {
         const row = element(`[data-row="${state}"]`);
         const archived = row.querySelector('.admin-status')!;

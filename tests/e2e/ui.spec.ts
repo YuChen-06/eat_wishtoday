@@ -29,6 +29,14 @@ for (const width of [320, 390, 430, 768, 1280]) for (const colorScheme of ['ligh
     expect(drawBox!.y + drawBox!.height).toBeLessThan(844);
     const navigation = page.getByRole('navigation', { name: '主要导航' });
     await expect(navigation.getByRole('link')).toHaveCount(3);
+    const selected = navigation.getByRole('link', { name: '决定', exact: true });
+    await expect(selected).toHaveAttribute('aria-current', 'page');
+    await expect(selected).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    const marker = selected.locator('.navigation-icon');
+    await expect(marker).toHaveCSS('border-top-style', 'solid');
+    const markerBox = (await marker.boundingBox())!;
+    const selectedBox = (await selected.boundingBox())!;
+    expect(markerBox.width * markerBox.height).toBeLessThan(selectedBox.width * selectedBox.height / 2);
     for (const link of await navigation.getByRole('link').all()) {
       const box = await link.boundingBox();
       expect(box!.height).toBeGreaterThanOrEqual(44);
