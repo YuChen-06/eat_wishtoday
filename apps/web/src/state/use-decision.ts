@@ -47,11 +47,11 @@ export function useDecision({ bootstrap, preferences, offerings, now, history, u
       .catch(() => { if (active) onError('无法读取本机的待记录决定。'); });
     return () => { active = false; };
   }, [schoolId, timezone, onError]);
-  function candidateFiltersAt(at: Date) {
+  function candidatesAt(at: Date, evaluated: Offering[]) {
     const exclusions = preferences && currentExclusions(preferences, timezone, at);
-    return { campusId: preferences?.campusId, canteenId: decideCanteenId || undefined, excludedDishIds: exclusions?.excludedDishIds, excludedStallIds: exclusions?.excludedStallIds };
+    return filterCandidates(evaluated, { schoolId, campusId: preferences?.campusId, canteenId: decideCanteenId || undefined, excludedDishIds: exclusions?.excludedDishIds, excludedStallIds: exclusions?.excludedStallIds });
   }
-  const candidates = filterCandidates(offerings, candidateFiltersAt(now));
+  const candidates = candidatesAt(now, offerings);
 
   useEffect(() => { setSheetOpen(false); setResult(null); cancelReel(); }, [location.pathname]);
   useEffect(() => {
@@ -85,7 +85,7 @@ export function useDecision({ bootstrap, preferences, offerings, now, history, u
     if (reelLocked.current) return;
     const recent = history.history.slice(0, 5).map(meal => meal.offering?.dishId).filter((id): id is string => !!id);
     const evaluated = offerings.map(offering => ({ ...offering, availability: availabilityAt(offering.schedules ?? [], offering.exceptions ?? [], timezone, at, offering.enabled) }));
-    const eligible = filterCandidates(evaluated, candidateFiltersAt(at));
+    const eligible = candidatesAt(at, evaluated);
     const next = drawCandidate(eligible, { recentDishIds: recent });
     if (!next) { onNotice('当前时段暂无符合条件的可售菜品。'); return; }
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || eligible.length < 2) {
