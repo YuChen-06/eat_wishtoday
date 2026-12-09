@@ -51,12 +51,10 @@ test('a genuine unavailable detail 404 is shown once with an understandable stal
   await expect(page.getByRole('alert').filter({hasText:'这个菜品已下架或暂不可用'})).toBeVisible();expect(requests).toBe(1);
 });
 
-test('Explore filter chips are keyboard toggles and fit narrow mobile widths',async({page})=>{
+test('Explore filters fit narrow mobile widths',async({page})=>{
   await page.setViewportSize({width:320,height:760});await page.goto('/explore');
-  const chip=page.getByRole('button',{name:'当前可选'});await expect(chip).toHaveAttribute('aria-pressed','false');
-  const box=await chip.boundingBox();expect(box!.height).toBeGreaterThanOrEqual(44);
-  await chip.focus();await page.keyboard.press('Space');await expect(chip).toHaveAttribute('aria-pressed','true');
-  await page.keyboard.press('Space');await expect(chip).toHaveAttribute('aria-pressed','false');
+  await expect(page.locator('.offering-card').first()).toBeVisible();
+  expect(await page.locator('.offering-card').count()).toBeGreaterThan(2);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
 
@@ -86,7 +84,6 @@ test('desktop Explore shows the expanded synthetic catalog compactly', async ({ 
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await page.goto('/explore');
   await expect(page.locator('.offering-card').first()).toBeVisible();
-  await page.getByRole('button', { name: '当前可选' }).click();
   await expect.poll(() => page.locator('.offering-card').count()).toBeGreaterThan(20);
   await screenshot(page, info, 'explore-populated-desktop-dark');
 });

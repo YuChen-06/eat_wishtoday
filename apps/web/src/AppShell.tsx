@@ -16,7 +16,7 @@ export function AppShell({ children, campuses, campusId, onCampusChange }: Props
     <a className="skip-link" href="#main">跳到主要内容</a>
     <header className="app-header">
       <NavLink to="/" className="brand" aria-label="今天吃什么首页">今天吃什么</NavLink>
-      <div className="campus-bar"><MapPin size={18} aria-hidden="true"/><label className="sr-only" htmlFor="campus">校区</label><SelectField id="campus" label="校区" value={campusId} disabled={!campuses.length} onValueChange={onCampusChange} options={campuses.length ? campuses.map(campus => ({ value: campus.id, label: campus.name })) : [{ value: '', label: '正在加载校区' }]}/></div>
+      {!!campuses.length && <div className="campus-bar"><MapPin size={18} aria-hidden="true"/>{campuses.length === 1 ? <span>{campuses[0].name}</span> : <SelectField label="校区" value={campusId} onValueChange={onCampusChange} options={campuses.map(campus => ({ value: campus.id, label: campus.name }))}/>}</div>}
       <div className="header-links">
         <NavLink to="/settings" className="settings-action" aria-label="设置"><Settings2 size={22} aria-hidden="true"/></NavLink>
       </div>

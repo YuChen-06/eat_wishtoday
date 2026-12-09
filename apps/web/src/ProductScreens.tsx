@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { Check, ChevronDown } from 'lucide-react';
 import type { Campus, Offering } from '@eat/contracts';
 import { toOfferingSnapshot, type LocalAcceptance, type LocalMeal, type OfferingSnapshot } from './offline/storage';
 import { ManualMealDialog, type ManualMealEntry } from './ManualMealDialog';
@@ -34,13 +33,14 @@ export function DecideScreen(props: CanteenProps & CatalogState & {
   onRecordMeal: () => void;
 }) {
   const { candidateCount, catalogLoading, catalogError, saving, acceptance } = props;
-  const selectedCanteen = props.canteens.find(([id]) => id === props.canteenId)?.[1];
   return <section className="decide-page" aria-labelledby="decide-title">
     <div className="page-heading"><h1 id="decide-title">下一餐，吃什么？</h1></div>
-    <details className="decision-scope">
-      <summary><span>范围 · {selectedCanteen ?? '全部食堂'}</span><ChevronDown className="scope-chevron" size={18} aria-hidden="true"/></summary>
-      <SelectField label="食堂" value={props.canteenId} onValueChange={props.onCanteenChange} options={[{ value: '', label: '全部食堂' }, ...props.canteens.map(([value, label]) => ({ value, label }))]}/>
-    </details>
+    {!!props.canteens.length && <div className="decision-scope">
+      {props.canteens.length === 1 ? <p>{props.canteens[0][1]}</p> : <>
+        <label htmlFor="decision-canteen">范围</label>
+        <SelectField id="decision-canteen" label="食堂" value={props.canteenId} onValueChange={props.onCanteenChange} options={[{ value: '', label: '全部食堂' }, ...props.canteens.map(([value, label]) => ({ value, label }))]}/>
+      </>}
+    </div>}
     <button className="primary-button" data-testid="draw" onClick={props.onDraw} disabled={catalogLoading || saving || !candidateCount}>帮我选一餐</button>
     {catalogLoading && <p className="quiet-note" role="status">正在加载菜单…</p>}
     {!catalogLoading && !catalogError && !candidateCount && <div className="decision-empty">
@@ -55,8 +55,6 @@ export function ExploreScreen(props: CanteenProps & CatalogState & {
   campus?: Campus;
   search: string;
   onSearchChange: (search: string) => void;
-  availableOnly: boolean;
-  onAvailableOnlyChange: (checked: boolean) => void;
   offerings: Offering[];
   onBrowseAll: () => void;
   onChooseFromCanteen: () => void;
@@ -65,8 +63,28 @@ export function ExploreScreen(props: CanteenProps & CatalogState & {
   const [draftSearch, setDraftSearch] = useState(props.search);
   useEffect(() => setDraftSearch(props.search), [props.search]);
   const campus = props.campus;
+  const singleCanteen = props.canteens.length === 1;
   return <section aria-labelledby="explore-title">
-    <div className="page-heading"><h1 id="explore-title">发现</h1></div>
+    <div className="page-heading explore-heading"><h1 id="explore-title">发现</h1>{singleCanteen && <p>{props.canteens[0][1]}</p>}</div>
+    <div className={`catalog-controls${props.canteens.length > 1 ? ' has-canteen-filter' : ''}`}>
+      <label className="search-field"><span className="sr-only">搜索菜品或窗口</span><input type="search" placeholder="搜索菜品或窗口" value={draftSearch} onCompositionStart={() => setComposing(true)} onCompositionEnd={event => { setComposing(false); props.onSearchChange(event.currentTarget.value); }} onChange={event => { setDraftSearch(event.target.value); if (!composing) props.onSearchChange(event.target.value); }}/></label>
+      {props.canteens.length > 1 && <SelectField label="食堂" value={props.canteenId} onValueChange={props.onCanteenChange} options={[{ value: '', label: '全部食堂' }, ...props.canteens.map(([value, label]) => ({ value, label }))]}/>}
+    </div>
+    {props.catalogLoading ? <p role="status" className="quiet-note">正在加载菜单…</p> : !props.catalogError && <>
+      {props.canteenId && !!props.offerings.length && <button type="button" className="text-button" onClick={props.onChooseFromCanteen}>从这个食堂帮我选</button>}
+      {!!props.offerings.length && <ul className="offering-list">{props.offerings.map(offering => <li className="offering-card" key={offering.id}>
+        <Link className="offering-card-content" to={`/offerings/${encodeURIComponent(offering.id)}`} state={{ snapshot: toOfferingSnapshot(offering) }}>
+          {offering.imageUrl && <img src={offering.imageUrl} alt="" width={64} height={64} loading="lazy" decoding="async" onError={event => { event.currentTarget.hidden = true; }}/>}
+          <div className="offering-info">
+            <div className="offering-title"><h2>{offering.dishName}</h2><span className={offering.price === null || offering.pricingMode === 'variable' ? 'price price-unknown' : 'price'}>{formatOfferingPrice(offering)}</span></div>
+            <p className="offering-location">{(singleCanteen ? [offering.floorLabel, offering.stallName] : [offering.canteenName, offering.floorLabel, offering.stallName]).join(' · ')}</p>
+          </div>
+        </Link>
+      </li>)}</ul>}
+      {!props.offerings.length && <div className="empty-state"><h2>{props.catalogCount ? '没有符合筛选条件的菜品' : '当前校区暂无菜单'}</h2>
+        {!!props.catalogCount && <button className="secondary-button" onClick={props.onBrowseAll}>清除筛选</button>}
+      </div>}
+    </>}
     {campus && (campus.address || campus.overview || campus.colleges?.length || campus.majors?.length || campus.guidance?.length) ? <details className="campus-facts">
       <summary>{campus.name}速查</summary>
       <div className="campus-facts-body">
@@ -77,27 +95,6 @@ export function ExploreScreen(props: CanteenProps & CatalogState & {
         {!!campus.guidance?.length && <div><strong>新生提示</strong><ul>{campus.guidance.map(item => <li key={item}>{item}</li>)}</ul></div>}
       </div>
     </details> : null}
-    <div className="catalog-controls">
-      <label className="search-field"><span className="sr-only">搜索菜品或窗口</span><input type="search" placeholder="搜索菜品或窗口" value={draftSearch} onCompositionStart={() => setComposing(true)} onCompositionEnd={event => { setComposing(false); props.onSearchChange(event.currentTarget.value); }} onChange={event => { setDraftSearch(event.target.value); if (!composing) props.onSearchChange(event.target.value); }}/></label>
-      <SelectField label="食堂" value={props.canteenId} onValueChange={props.onCanteenChange} options={[{ value: '', label: '全部食堂' }, ...props.canteens.map(([value, label]) => ({ value, label }))]}/>
-      <button type="button" className="filter-chip" aria-pressed={props.availableOnly} onClick={() => props.onAvailableOnlyChange(!props.availableOnly)}>{props.availableOnly && <Check size={16} aria-hidden="true"/>}当前可选</button>
-    </div>
-    {props.catalogLoading ? <p role="status" className="quiet-note">正在加载菜单…</p> : !props.catalogError && <>
-      {props.canteenId && !!props.offerings.length && <button type="button" className="text-button" onClick={props.onChooseFromCanteen}>从这个食堂帮我选</button>}
-      {!!props.offerings.length && <ul className="offering-list">{props.offerings.map(offering => <li className="offering-card" key={offering.id}>
-        <Link className="offering-card-content" to={`/offerings/${encodeURIComponent(offering.id)}`} state={{ snapshot: toOfferingSnapshot(offering) }}>
-          {offering.imageUrl && <img src={offering.imageUrl} alt="" width={64} height={64} loading="lazy" decoding="async" onError={event => { event.currentTarget.hidden = true; }}/>}
-          <div className="offering-info">
-            <div className="offering-title"><h2>{offering.dishName}</h2><span className={offering.price === null || offering.pricingMode === 'variable' ? 'price price-unknown' : 'price'}>{formatOfferingPrice(offering)}</span></div>
-            <p className="offering-location">{offering.canteenName} · {offering.floorLabel} · {offering.stallName}</p>
-            {offering.availability !== 'available' && <span className="unavailable-label">{offering.availability === 'unknown' ? '时段待确认' : '当前停供'}</span>}
-          </div>
-        </Link>
-      </li>)}</ul>}
-      {!props.offerings.length && <div className="empty-state"><h2>{!props.catalogCount ? '当前校区暂无菜单' : props.search || props.canteenId ? '没有符合筛选条件的菜品' : '当前时段暂无可选菜品'}</h2>
-        {!!props.catalogCount && (props.search || props.availableOnly || props.canteenId) && <button className="secondary-button" onClick={props.onBrowseAll}>清除筛选</button>}
-      </div>}
-    </>}
   </section>;
 }
 

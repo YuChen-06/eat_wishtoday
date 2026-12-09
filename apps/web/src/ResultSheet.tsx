@@ -35,9 +35,11 @@ export function ResultSheet(props: Props) {
     <p className="result-location" aria-hidden={rolling ? true : undefined}>{shownResult.canteenName} · {shownResult.floorLabel} · {shownResult.stallName}</p>
     <p className={shownResult.price === null || shownResult.pricingMode === 'variable' ? 'result-price price-unknown' : 'result-price'} aria-hidden={rolling ? true : undefined}>{formatOfferingPrice(shownResult)}</p>
     <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">{announcement}</p>
-    {(!online || catalogSource === 'cache') && <p className="quiet-note result-offline-note">离线菜单，价格和可售状态请到窗口确认。</p>}
-    {acceptance?.offering.id === result.id ? <button className="primary-button" data-testid="record-meal" disabled={rolling || saving} onClick={onRecord}>我吃过了，记录这餐</button> : <button className="primary-button" data-testid="accept" disabled={rolling || saving} onClick={onAccept}>就吃这个</button>}
-    <button className="secondary-button" data-testid="reroll" onClick={onDraw} disabled={rolling || saving || !candidatesCount}>{rolling ? '正在抽取…' : '再抽一次'}</button>
+    {(!online || catalogSource === 'cache') ? <p className="quiet-note result-supply-note">离线菜单，价格和可售状态请到窗口确认。</p> : !rolling && result.availability === 'unknown' && <p className="quiet-note result-supply-note">供餐以窗口为准。</p>}
+    <div className="result-actions">
+      {acceptance?.offering.id === result.id ? <button className="primary-button" data-testid="record-meal" disabled={rolling || saving} onClick={onRecord}>我吃过了，记录这餐</button> : <button className="primary-button" data-testid="accept" disabled={rolling || saving} onClick={onAccept}>就吃这个</button>}
+      <button className="secondary-button" data-testid="reroll" onClick={onDraw} disabled={rolling || saving || !candidatesCount}>{rolling ? '正在抽取…' : '再抽一次'}</button>
+    </div>
     <div className="result-utility-actions">
       <ActionMenu label="更多操作" items={[{label:'今天不吃这道菜',disabled:rolling,onSelect:()=>onExclude('dish',result)},{label:'今天不选这个窗口',disabled:rolling,onSelect:()=>onExclude('stall',result)}]}/>
       <button className="text-button" disabled={rolling} onClick={()=>onOpenDetail(result)}>查看菜品详情</button>

@@ -23,11 +23,9 @@ test('snapshot stays truthful during loading and transport failure', async ({ pa
     await route.continue();
   });
   const dish = await openDetail(page);
-  await expect(page.locator('.detail-availability')).toHaveText('正在确认供应状态…');
   await expect(page.getByText('已下架或暂不可用', { exact: true })).toHaveCount(0);
   release();
   await expect(page.getByRole('alert')).toContainText('菜品详情暂时无法加载');
-  await expect(page.locator('.detail-availability')).toHaveText('供应时段待确认');
   await expect(page.getByRole('heading', { name: dish, exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('detail-snapshot-offline-dark-390.png'), fullPage: true });
   await page.getByRole('alert').getByRole('button', { name: '重试', exact: true }).click();

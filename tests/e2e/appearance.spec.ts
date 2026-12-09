@@ -168,7 +168,7 @@ test('representative appearance screenshots cover mobile and desktop variants', 
   await screenshot(page, info, 'decision-toast-iris-dark-large-mobile');
   await page.evaluate(storageKey => localStorage.setItem(storageKey, '{"appearance":"light","accent":"rose"}'), key);
   await page.goto('/explore');
-  await page.getByRole('button', { name: '当前可选' }).click();
+  await expect(page.locator('.offering-card' ).first()).toBeVisible();
   await expect(page.locator('.offering-card').first()).toBeVisible();
   await screenshot(page, info, 'explore-rose-light-mobile');
 

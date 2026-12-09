@@ -266,7 +266,7 @@ test('student navigation never attempts authentication even with a stale cookie'
 });
 
 
-test('closed-time empty state offers all menus without making closed offerings selectable', async ({ page }, info) => {
+test('closed-time empty state offers all menus for browsing, not choosing', async ({ page }, info) => {
   await page.clock.setFixedTime(new Date('2026-10-10T16:00:00Z'));
   await page.goto('/');
   await expect(page.getByText('当前时段暂无可选菜品。', { exact: true })).toBeVisible();
@@ -274,8 +274,7 @@ test('closed-time empty state offers all menus without making closed offerings s
   await screenshot(page, info, 'closed-time-decide');
   await page.getByRole('link', { name: '查看菜单' }).click();
   await expect.poll(() => page.locator('.offering-card').count()).toBeGreaterThan(3);
-  await expect(page.getByRole('button', { name: '当前可选' })).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('.unavailable-label').first()).toBeVisible();
+  await expect(page.locator('.offering-card').first().locator('.offering-card-content')).toBeEnabled();
   await expect(page.locator('.offering-card').first().locator('.offering-card-content')).toBeEnabled();
   await screenshot(page, info, 'closed-time-all-menus');
 });
