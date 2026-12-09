@@ -60,6 +60,13 @@ test('Explore filters fit narrow mobile widths',async({page})=>{
 
 test('anonymous History can record a manual meal locally without creating a draw', async ({ page }, info) => {
   await page.clock.setFixedTime(new Date());
+  await page.route('**/api/v1/offerings?*', async route => {
+    const response = await route.fetch();
+    const catalog = await response.json();
+    catalog.items = catalog.items.map((item: { dishName: string }) => item.dishName.includes('河南烩面')
+      ? { ...item, pricingMode: 'variable', pricingNote: '¥1.48/50克', price: null } : item);
+    await route.fulfill({ response, json: catalog });
+  });
   const mealPosts:string[]=[];
   page.on('request',request=>{if(request.method()==='POST'&&request.url().includes('/api/v1/meal-logs'))mealPosts.push(request.url());});
   await page.goto('/history');
@@ -67,7 +74,10 @@ test('anonymous History can record a manual meal locally without creating a draw
   await expect(page.getByRole('dialog')).toBeVisible();
   const search=page.getByRole('searchbox',{name:'搜索菜品或窗口'});
   await search.fill('河南烩面');
-  await page.getByRole('button',{name:/河南烩面/}).first().click();
+  const result = page.getByRole('button',{name:/河南烩面/}).first();
+  await expect(result).toContainText('¥1.48/50克');
+  await result.click();
+  await expect(page.getByRole('dialog').getByText('¥1.48/50克')).toBeVisible();
   await screenshot(page,info,'manual-meal-selected');
   await page.getByRole('button',{name:'保存用餐记录'}).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -76,7 +86,11 @@ test('anonymous History can record a manual meal locally without creating a draw
   await screenshot(page,info,'manual-meal-history');
   expect(mealPosts).toEqual([]);
   await page.reload();
-  await expect(page.getByTestId('meal-history-record')).toContainText('河南烩面');
+  const savedMeal = page.getByTestId('meal-history-record');
+  await expect(savedMeal).toContainText('河南烩面');
+  await expect(savedMeal).toContainText('¥1.48/50克');
+  await savedMeal.getByRole('link', { name: /河南烩面/ }).click();
+  await expect(page.locator('.detail-price')).toHaveText('¥1.48/50克');
 });
 
 test('desktop Explore shows the expanded synthetic catalog compactly', async ({ page }, info) => {

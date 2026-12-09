@@ -11,7 +11,7 @@ interface CatalogSnapshot {
   schoolId: string; campusId: string; offerings: Offering[]; cachedAt: string; catalogRevision: string;
   timezone: string; nextCursor: string | null;
 }
-export type OfferingSnapshot = Pick<Offering, 'id' | 'schoolId' | 'dishId' | 'dishName' | 'stallId' | 'stallName' | 'campusId' | 'campusName' | 'canteenId' | 'canteenName' | 'floorId' | 'floorLabel' | 'price' | 'currency' | 'availability' | 'imageUrl'> & { pricingMode?: 'fixed'|'variable' };
+export type OfferingSnapshot = Pick<Offering, 'id' | 'schoolId' | 'dishId' | 'dishName' | 'stallId' | 'stallName' | 'campusId' | 'campusName' | 'canteenId' | 'canteenName' | 'floorId' | 'floorLabel' | 'pricingMode' | 'pricingNote' | 'price' | 'currency' | 'availability' | 'imageUrl'>;
 export type ManualMealSnapshot = { schoolId: string; offering: null; label: string; price: string | null; currency: string };
 export interface LocalAcceptance {
   id: string; schoolId: string; sessionId: string; status: 'active' | 'fulfilled' | 'cancelled' | 'superseded';
@@ -68,8 +68,8 @@ export async function writeCatalog(value:CatalogSnapshot):Promise<void> {
   const db=await database(); await db.put('catalog',value,catalogKey(value.schoolId,value.campusId));
 }
 export function toOfferingSnapshot(offering:Offering|OfferingSnapshot):OfferingSnapshot {
-  const {id,schoolId,dishId,dishName,stallId,stallName,campusId,campusName,canteenId,canteenName,floorId,floorLabel,pricingMode,price,currency,availability,imageUrl}=offering;
-  return {id,schoolId,dishId,dishName,stallId,stallName,campusId,campusName,canteenId,canteenName,floorId,floorLabel,pricingMode,price,currency,availability,...(imageUrl ? {imageUrl}: {})};
+  const {id,schoolId,dishId,dishName,stallId,stallName,campusId,campusName,canteenId,canteenName,floorId,floorLabel,pricingMode,pricingNote,price,currency,availability,imageUrl}=offering;
+  return {id,schoolId,dishId,dishName,stallId,stallName,campusId,campusName,canteenId,canteenName,floorId,floorLabel,pricingMode,price:pricingMode==='variable'?null:price,currency,availability,...(pricingMode==='variable'&&pricingNote ? {pricingNote}: {}),...(imageUrl ? {imageUrl}: {})};
 }
 export async function acceptLocal(input:{schoolId:string;sessionId:string;offering:Offering}):Promise<LocalAcceptance> {
   if (input.offering.schoolId !== input.schoolId) throw new Error('Offering school mismatch');

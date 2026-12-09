@@ -391,6 +391,57 @@ describe('application-owned catalog grants',()=>{
   const rejectedVersion=await app.inject({method:'POST',url:'/api/v1/admin/catalog-import/preview',...csvUpload(unknown)});
   expect(rejectedVersion.statusCode).toBe(422);expect(rejectedVersion.json().code).toBe('import_version_mismatch');
  });
+ it('round-trips variable pricing notes and preserves or clears them according to the CSV header',async()=>{
+  await pool.query('DELETE FROM admin_grants WHERE user_id=$1',[userId]);await grant('stall',stallId);
+  const note='¥1.48/50克';
+  const header='schemaVersion,campusName,canteenName,floorName,stallName,stallId,dishKey,dishName,pricingMode,price,currency,enabled';
+  const row=`1,Main,Main,1F,One,${stallId},priced-by-weight,麻辣烫`;
+  const csv=(pricingMode:string,price:string,pricingNote?:string)=>`${header}${pricingNote===undefined?'':',pricingNote'}\n${row},${pricingMode},${price},CNY,true${pricingNote===undefined?'':`,${pricingNote}`}\n`;
+  const preview=async(text:string)=>{
+   const response=await app.inject({method:'POST',url:'/api/v1/admin/catalog-import/preview',...csvUpload(text)});
+   expect(response.statusCode,response.body).toBe(200);return response.json();
+  };
+  const commit=async(text:string,staged:Awaited<ReturnType<typeof preview>>,status=200)=>{
+   const upload=csvUpload(text);
+   const response=await app.inject({method:'POST',url:'/api/v1/admin/catalog-import/commit',...upload,headers:{...upload.headers,'if-match':`"${staged.catalogRevision}"`,'x-import-digest':staged.digest}});
+   expect(response.statusCode,response.body).toBe(status);return response.json();
+  };
+  expect((await preview(csv('fixed','8.50',note))).rows[0]).toMatchObject({action:'error',errors:[{field:'pricingNote'}]});
+  expect((await preview(csv('variable','8.50',note))).rows[0]).toMatchObject({action:'error',errors:[{field:'price'}]});
+  const text=csv('variable','',note);
+  const staged=await preview(text);
+  expect(staged.rows).toMatchObject([{action:'create',pricingNote:note,price:''}]);
+  const created=await commit(text,staged);
+  expect(created).toMatchObject({created:1,catalogRevision:staged.catalogRevision+1});
+  await commit(text,staged,412);
+  const repeated=await preview(text);
+  const id=repeated.rows[0].offeringId;
+  const getOffering=async()=>(await pool.query('SELECT revision,pricing_mode,pricing_note FROM offerings WHERE id=$1',[id])).rows[0];
+  expect((await app.inject({url:`/api/v1/offerings/${id}`})).json().offering).toMatchObject({pricingMode:'variable',pricingNote:note,price:null});
+  const exportResponse=await app.inject({url:'/api/v1/admin/catalog-import/export'});
+  expect(exportResponse.body).toContain(`${header},pricingNote`);
+  expect(exportResponse.body).toContain(`${row},variable,,CNY,true,${note}`);
+  const auditBefore=(await pool.query("SELECT count(*) FROM admin_audit_events WHERE school_id=$1 AND resource_id=$2",[schoolId,id])).rows[0].count;
+  const before=await getOffering();
+  expect(await commit(text,repeated)).toMatchObject({unchanged:1,catalogRevision:created.catalogRevision});
+  const oldText=csv('variable','').replace(',CNY,true\n',',CNY,1\n');
+  const legacy=await preview(oldText);
+  expect(legacy.rows).toMatchObject([{action:'unchanged',pricingNote:note}]);
+  expect(await commit(oldText,legacy)).toMatchObject({unchanged:1,catalogRevision:created.catalogRevision});
+  expect(await getOffering()).toEqual(before);
+  expect((await pool.query("SELECT count(*) FROM admin_audit_events WHERE school_id=$1 AND resource_id=$2",[schoolId,id])).rows[0].count).toBe(auditBefore);
+  const clearText=csv('variable','','');
+  const clear=await preview(clearText);
+  expect(clear.rows).toMatchObject([{action:'update',pricingNote:null}]);
+  expect(await commit(clearText,clear)).toMatchObject({updated:1,catalogRevision:created.catalogRevision+1});
+  expect(await getOffering()).toMatchObject({revision:before.revision+1,pricing_note:null});
+  expect((await pool.query("SELECT metadata FROM admin_audit_events WHERE school_id=$1 AND metadata->>'previewDigest'=$2",[schoolId,clear.digest])).rows[0].metadata).toMatchObject({updated:1,pricingNotesChanged:1});
+  await commit(text,await preview(text));
+  const fixedText=csv('fixed','9.50');
+  await commit(fixedText,await preview(fixedText));
+  expect(await getOffering()).toMatchObject({pricing_mode:'fixed',pricing_note:null,revision:before.revision+3});
+  expect((await app.inject({url:`/api/v1/offerings/${id}`})).json().offering).toMatchObject({pricingMode:'fixed',pricingNote:null,price:'9.50'});
+ });
  it('preserves future prices in single and bulk edits and closes an unplanned active interval',async()=>{
   await pool.query('DELETE FROM admin_grants WHERE user_id=$1',[userId]);await grant('school');
   await pool.query('DELETE FROM price_history WHERE offering_id=$1',[offeringId]);
@@ -417,14 +468,25 @@ describe('application-owned catalog grants',()=>{
   expect(bulk.json().code).toBe('future_price_exists');
   expect(await snapshot()).toEqual(before);
   await pool.query('DELETE FROM price_history WHERE id=$1',[scheduled.id]);
-  const changed=await app.inject({method:'PATCH',url:`/api/v1/admin/catalog/offerings/${offeringId}`,headers:{'if-match':`"${revision}"`},payload:{pricingMode:'variable'}});
-  expect(changed.statusCode,changed.body).toBe(200);expect(changed.json().pricingMode).toBe('variable');
+  const pricingNote='¥1.48/50克';
+  const changed=await app.inject({method:'PATCH',url:`/api/v1/admin/catalog/offerings/${offeringId}`,headers:{'if-match':`"${revision}"`},payload:{pricingMode:'variable',pricingNote}});
+  expect(changed.statusCode,changed.body).toBe(200);expect(changed.json()).toMatchObject({pricingMode:'variable',pricingNote,currentPrice:null,revision:revision+1});
   const stale=await app.inject({method:'PATCH',url:`/api/v1/admin/catalog/offerings/${offeringId}`,headers:{'if-match':`"${revision}"`},payload:{pricingMode:'fixed'}});
   expect(stale.statusCode).toBe(412);
   const history=(await pool.query('SELECT amount,valid_from,valid_until FROM price_history WHERE offering_id=$1',[offeringId])).rows;
   expect(history).toHaveLength(1);expect(history[0].amount).toBe('10.00');expect(history[0].valid_until).toBeTruthy();
-  const publicItem=await app.inject({url:`/api/v1/offerings?stallId=${stallId}`});expect(publicItem.json().items.find((row:any)=>row.id===offeringId)).toMatchObject({pricingMode:'variable',price:null});
+  const historicalAt=new Date(Date.now()-60_000).toISOString();
+  const publicItem=await app.inject({url:`/api/v1/offerings?stallId=${stallId}&at=${historicalAt}`});expect(publicItem.json().items.find((row:any)=>row.id===offeringId)).toMatchObject({pricingMode:'variable',pricingNote,price:null});
   const price=await app.inject({method:'POST',url:`/api/v1/admin/offerings/${offeringId}/prices`,headers:{'if-match':changed.headers.etag},payload:{amount:'12.00',currency:'CNY',validFrom:new Date().toISOString()}});expect(price.statusCode).toBe(422);
+  const inconsistent=await app.inject({method:'PATCH',url:`/api/v1/admin/catalog/offerings/${offeringId}`,headers:{'if-match':changed.headers.etag},payload:{pricingMode:'fixed',pricingNote}});
+  expect(inconsistent.statusCode,inconsistent.body).toBe(422);
+  const fixed=await app.inject({method:'PATCH',url:'/api/v1/admin/catalog/offerings',payload:{items:[{id:offeringId,revision:revision+1,changes:{pricingMode:'fixed'}}]}});
+  expect(fixed.statusCode,fixed.body).toBe(200);
+  const offering=await app.inject({url:`/api/v1/admin/catalog/offerings?stallId=${stallId}`});
+  expect(offering.json().items.find((item:any)=>item.id===offeringId)).toMatchObject({pricingMode:'fixed',pricingNote:null,currentPrice:null,revision:revision+2});
+  const audit=await pool.query("SELECT metadata FROM admin_audit_events WHERE resource_id=$1 AND metadata->'changedFields' @> '[\"pricingNote\"]'",[offeringId]);
+  expect(audit.rows.map(item=>item.metadata.changedFields)).toEqual([['pricingMode','pricingNote'],['pricingMode','pricingNote']]);
+  await expect(pool.query('UPDATE offerings SET pricing_note=$2 WHERE id=$1',[offeringId,pricingNote])).rejects.toMatchObject({constraint:'offering_pricing_note_ck'});
  });
 
  it('keeps submissions private until scoped moderation and promotes wayfinding media atomically',async()=>{

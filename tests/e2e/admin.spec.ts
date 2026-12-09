@@ -150,10 +150,11 @@ test('Offering relations read as catalog context and pricing mode saves with ETa
   const patch = page.waitForRequest(request => request.method() === 'PATCH' && request.url().endsWith(`/catalog/offerings/${offeringId}`));
   await page.getByRole('combobox', { name: '价格方式' }).click();
   await page.getByRole('option', { name: '现场定价' }).click();
+  await page.getByLabel('计价说明').fill('¥1.48/50克');
   await page.getByRole('button', { name: '保存' }).click();
   const request = await patch;
   expect(request.headers()['if-match']).toBe('"1"');
-  expect(request.postDataJSON()).toMatchObject({ pricingMode: 'variable' });
+  expect(request.postDataJSON()).toMatchObject({ pricingMode: 'variable', pricingNote: '¥1.48/50克' });
   await expect(page.getByRole('status')).toContainText('已保存');
 });
 

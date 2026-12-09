@@ -4,6 +4,7 @@ import * as AlertDialog from '@radix-ui/react-alert-dialog';
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { ApiError, errorMessage, requestJson } from '../api-client';
+import { formatOfferingPrice } from '../display-semantics';
 import { ActionMenu } from '../ui/ActionMenu';
 import { useFeedback } from '../ui/Feedback';
 import { SelectField } from '../ui/SelectField';
@@ -55,7 +56,7 @@ function CatalogResource({ resource }: { resource: Resource }) {
   const [archiveTargets, setArchiveTargets] = useState<Row[] | null>(null);
   const [availabilityTarget, setAvailabilityTarget] = useState<Row | null>(null);
   const [mediaTarget, setMediaTarget] = useState<Row | null>(null);
-  const [menuEntry, setMenuEntry] = useState({ dishKey: '', dishName: '', pricingMode: 'fixed', price: '' });
+  const [menuEntry, setMenuEntry] = useState({ dishKey: '', dishName: '', pricingMode: 'fixed', price: '', pricingNote: '' });
   useEffect(() => { setError(''); }, [values]);
   const searchInput = useRef<HTMLInputElement>(null);
   const version = useRef(0);
@@ -140,7 +141,7 @@ function CatalogResource({ resource }: { resource: Resource }) {
     ? [
       { key: 'dishId', header: '菜品', sortKey: 'dishName', cell: row => String(row.dishName ?? parentLabel(config.fields[0]!, row.dishId)) },
       { key: 'stallId', header: '窗口', sortKey: 'stallName', cell: row => [row.canteenName, row.stallName].filter(Boolean).join(' · ') || parentLabel(config.fields[1]!, row.stallId) },
-      { key: 'price', header: '价格', sortKey: 'price', numeric: true, cell: row => row.pricingMode === 'variable' ? '现场定价' : row.currentPrice ? `¥${row.currentPrice}` : <span className="admin-missing">未定价</span> },
+      { key: 'price', header: '价格', sortKey: 'price', numeric: true, cell: row => row.pricingMode === 'variable' ? formatOfferingPrice({ price: null, currency: 'CNY', pricingMode: 'variable', pricingNote: row.pricingNote as string | null }) : row.currentPrice ? `¥${row.currentPrice}` : <span className="admin-missing">价格待补</span> },
       { key: 'status', header: '状态', cell: row => <span className="admin-status" data-status={row.archivedAt ? 'archived' : row.enabled ? 'enabled' : 'disabled'}>{statusLabel(row)}</span> },
     ]
     : [
@@ -165,6 +166,7 @@ function CatalogResource({ resource }: { resource: Resource }) {
     const body: Record<string, unknown> = {};
     for (const field of config.fields) {
       if (field.kind === 'parent') { if (editor.mode === 'create') body[field.key] = values[field.key]; }
+      else if (field.key === 'pricingNote') { if (values.pricingMode === 'variable') body.pricingNote = values.pricingNote?.trim() || null; }
       else if (field.kind === 'number') body[field.key] = Number(values[field.key] || 0);
       else if (field.kind === 'lines') body[field.key] = (values[field.key] ?? '').split('\n').map(line => line.trim()).filter(Boolean);
       else if (values[field.key] !== undefined) body[field.key] = values[field.key];
@@ -197,8 +199,8 @@ function CatalogResource({ resource }: { resource: Resource }) {
     event.preventDefault();
     setBusy(true); setError('');
     try {
-      await requestJson(`/api/v1/admin/stalls/${stallId}/menu-items`, { method: 'POST', body: JSON.stringify({ dishKey: menuEntry.dishKey, dishName: menuEntry.dishName, pricingMode: menuEntry.pricingMode, ...(menuEntry.pricingMode === 'fixed' && menuEntry.price !== '' ? { price: menuEntry.price } : {}) }) });
-      setMenuEntry({ dishKey: '', dishName: '', pricingMode: 'fixed', price: '' }); notify('已添加菜品'); await load();
+      await requestJson(`/api/v1/admin/stalls/${stallId}/menu-items`, { method: 'POST', body: JSON.stringify({ dishKey: menuEntry.dishKey, dishName: menuEntry.dishName, pricingMode: menuEntry.pricingMode, ...(menuEntry.pricingMode === 'variable' ? { pricingNote: menuEntry.pricingNote.trim() || null } : menuEntry.price !== '' ? { price: menuEntry.price } : {}) }) });
+      setMenuEntry({ dishKey: '', dishName: '', pricingMode: 'fixed', price: '', pricingNote: '' }); notify('已添加菜品'); await load();
     } catch (failure) { setError(errorMessage(failure, '添加失败')); }
     finally { setBusy(false); }
   }
@@ -224,7 +226,8 @@ function CatalogResource({ resource }: { resource: Resource }) {
       <label>菜品名称<input required maxLength={200} value={menuEntry.dishName} onChange={event => setMenuEntry(current => ({ ...current, dishName: event.target.value }))}/></label>
       <label>菜品键<input required pattern="[a-z0-9][a-z0-9._-]{0,79}" value={menuEntry.dishKey} onChange={event => setMenuEntry(current => ({ ...current, dishKey: event.target.value }))}/></label>
       <label>价格方式<SelectField label="价格方式" value={menuEntry.pricingMode} onValueChange={pricingMode => setMenuEntry(current => ({ ...current, pricingMode, price: '' }))} options={[{ value: 'fixed', label: '固定价格' }, { value: 'variable', label: '现场定价' }]}/></label>
-      {menuEntry.pricingMode === 'fixed' && <label>价格（元）<input type="number" min="0" step="0.01" value={menuEntry.price} onChange={event => setMenuEntry(current => ({ ...current, price: event.target.value }))}/></label>}
+      {menuEntry.pricingMode === 'fixed' ? <label>价格（元）<input type="number" min="0" step="0.01" value={menuEntry.price} onChange={event => setMenuEntry(current => ({ ...current, price: event.target.value }))}/></label>
+        : <label>计价说明<input maxLength={200} placeholder="¥1.48/50克" value={menuEntry.pricingNote} onChange={event => setMenuEntry(current => ({ ...current, pricingNote: event.target.value }))}/></label>}
       <button className="primary-button" disabled={busy}>添加</button>
       <button type="button" className="text-button" onClick={() => setParam('stallId', '')}>全部供应项</button>
     </form>}
@@ -249,12 +252,12 @@ function CatalogResource({ resource }: { resource: Resource }) {
       <Dialog.Portal><Dialog.Overlay className="dialog-overlay"/><Dialog.Content className="admin-drawer" aria-describedby={undefined} onKeyDown={event => { if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') (event.currentTarget.querySelector('form') as HTMLFormElement | null)?.requestSubmit(); }}>
         <div className="admin-drawer-header"><Dialog.Title>{editor?.mode === 'create' ? `新建${config.label}` : `编辑${config.label}`}</Dialog.Title><Dialog.Close className="icon-button" aria-label="关闭"><X size={18} aria-hidden="true"/></Dialog.Close></div>
         {editor && <form className="admin-form" onSubmit={event => void save(event)}>
-          {config.fields.map(field => <label key={field.key}>{field.label}{
+          {config.fields.filter(field => field.key !== 'pricingNote' || values.pricingMode === 'variable').map(field => <label key={field.key}>{field.label}{
             field.kind === 'choice' ? <SelectField label={field.label} value={values[field.key] ?? 'fixed'} onValueChange={value => setValues(current => ({ ...current, [field.key]: value }))} options={field.options ?? []}/>
             : field.kind === 'parent' ? editor.mode === 'create' && !(field.key === 'stallId' && stallId) ? <SelectField label={field.label} required value={values[field.key] ?? ''} onValueChange={value => setValues(current => ({ ...current, [field.key]: value }))} options={[{ value: '', label: '请选择' }, ...(lists[field.resource!] ?? []).filter(row => row.enabled).map(row => ({ value: row.id, label: parentLabel(field, row.id) }))]}/>
               : <span className="admin-immutable-value">{parentLabel(field, editor.mode === 'edit' ? editor.row[field.key] : stallId)}</span>
             : field.kind === 'textarea' || field.kind === 'lines' ? <><textarea rows={field.kind === 'textarea' ? 2 : 4} value={values[field.key] ?? ''} onChange={event => setValues(current => ({ ...current, [field.key]: event.target.value }))}/>{field.hint && <small className="quiet-note">{field.hint}</small>}</>
-            : <input required type={field.kind === 'number' ? 'number' : 'text'} min={field.kind === 'number' ? -1000000 : undefined} max={field.kind === 'number' ? 1000000 : undefined} value={values[field.key] ?? ''} onChange={event => setValues(current => ({ ...current, [field.key]: event.target.value }))}/>
+            : <input required={field.key !== 'pricingNote'} maxLength={field.key === 'pricingNote' ? 200 : undefined} placeholder={field.key === 'pricingNote' ? '¥1.48/50克' : undefined} type={field.kind === 'number' ? 'number' : 'text'} min={field.kind === 'number' ? -1000000 : undefined} max={field.kind === 'number' ? 1000000 : undefined} value={values[field.key] ?? ''} onChange={event => setValues(current => ({ ...current, [field.key]: event.target.value }))}/>
           }</label>)}
           {error && <p className="error-banner" role="alert">{error}</p>}
           <div className="admin-form-actions"><button className="primary-button" disabled={busy}>{busy ? '保存中…' : '保存'}</button><Dialog.Close className="secondary-button" type="button">取消</Dialog.Close></div>

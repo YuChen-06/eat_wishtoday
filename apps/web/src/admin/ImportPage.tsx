@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import type { AdminCatalogImportSummary as Preview } from '@eat/contracts';
 import { errorMessage, requestJson } from '../api-client';
+import { formatOfferingPrice } from '../display-semantics';
 import { useFeedback } from '../ui/Feedback';
 
-type Preview = { digest: string; catalogRevision: number; counts: Record<'create' | 'update' | 'unchanged' | 'warning' | 'error', number>; rows: { row: number; action: string; campusName: string; canteenName: string; floorName: string; stallName: string; stallId: string; dishKey: string; dishName: string; pricingMode: string; price: string; currency: string; errors: { field: string; reason: string }[]; warnings: string[] }[] };
 const countLabels = { create: '新建', update: '更新', unchanged: '不变', warning: '警告', error: '错误' } as const;
 
 async function download(path: string, filename: string) {
@@ -29,7 +30,7 @@ export function ImportPage() {
       <button className="secondary-button" onClick={() => void run(() => download('/api/v1/admin/catalog-import/export', 'catalog.csv'), '导出失败')}>导出当前菜单</button>
     </div></header>
     <section className="admin-operation-panel catalog-import">
-      <p className="quiet-note">每个菜品一行。固定价格填写价格，现场定价留空；同一菜品始终使用同一个菜品键。</p>
+      <p className="quiet-note">每个菜品一行，同一菜品使用同一个菜品键。现场定价的价格列留空。删除 pricingNote 列会保留原计价说明，保留该列并留空会清除计价说明。</p>
       <div className="import-upload">
         <div className="import-file-picker"><label className="secondary-button">选择文件<input aria-label="选择菜单 CSV" type="file" accept=".csv,text/csv" onChange={event => { setFile(event.target.files?.[0] ?? null); setPreview(null); setConfirmed(false); }}/></label><span className="import-filename" aria-live="polite">{file?.name ?? '未选择文件'}</span></div>
         <button className="primary-button" disabled={!file || busy} onClick={() => void run(async () => { setPreview(null); setPreview((await requestJson<Preview>('/api/v1/admin/catalog-import/preview', { method: 'POST', body: upload() })).data); }, '预览失败')}>{busy ? '检查中…' : '上传并预览'}</button>
@@ -42,7 +43,7 @@ export function ImportPage() {
           <td>{({ create: '新建', update: '更新', unchanged: '不变', error: '错误' } as Record<string, string>)[row.action] ?? row.action}</td>
           <td>{[row.campusName, row.canteenName, row.floorName, row.stallName].join(' · ')}</td>
           <td>{row.dishName}<small className="quiet-note"> {row.dishKey}</small></td>
-          <td className="is-numeric">{row.pricingMode === 'variable' ? '现场定价' : row.price ? `${row.price} ${row.currency}` : '—'}</td>
+          <td className="is-numeric">{row.pricingMode === 'variable' ? formatOfferingPrice({ price: null, currency: row.currency, pricingMode: 'variable', pricingNote: row.pricingNote }) : row.price ? `${row.price} ${row.currency}` : '价格待补'}</td>
           <td>{[...row.errors.map(item => `${item.field}：${item.reason}`), ...row.warnings].join('；') || '—'}</td>
         </tr>)}</tbody></table></div>
         <label className="import-confirm"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)}/>已核对预览，确认提交</label>

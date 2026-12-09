@@ -122,7 +122,7 @@ export function HistoryScreen({ history, schoolId, campuses, campusId, timezone,
       <h2>{meal.offering ? <Link to={`/offerings/${encodeURIComponent(meal.offering.id)}`} state={{ snapshot: meal.offering, history: true }}>{meal.label}</Link> : meal.label}</h2>
       {meal.offering && <p>{meal.offering.canteenName} · {meal.offering.floorLabel} · {meal.offering.stallName}</p>}
       <div className="history-footer">
-        <span className={meal.price === null ? 'price price-unknown' : 'price'}>{meal.offering || meal.price !== null ? formatOfferingPrice({ price: meal.price, currency: meal.currency, pricingMode: meal.offering?.pricingMode }) : ''}</span>
+        <span className={meal.price === null || meal.offering?.pricingMode === 'variable' ? 'price price-unknown' : 'price'}>{meal.offering || meal.price !== null ? formatOfferingPrice({ price: meal.price, currency: meal.currency, pricingMode: meal.offering?.pricingMode, pricingNote: meal.offering?.pricingNote }) : ''}</span>
         <div className="history-actions">
           <button className="text-button" type="button" aria-label={`编辑${meal.label}记录`} onClick={() => setEditing(meal)}>编辑</button>
           <ConfirmLocalAction label="删除" ariaLabel={`删除${meal.label}记录`} title="删除这条用餐记录？" description="这条记录将从此设备删除，且无法恢复。" confirm="确认删除" onConfirm={() => onDelete(meal)}/>

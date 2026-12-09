@@ -13,7 +13,7 @@ export const configs: Record<Resource, Config> = {
   floors: { label: '楼层', fields: [{ key: 'label', label: '楼层' }, { key: 'canteenId', label: '食堂', kind: 'parent', resource: 'canteens' }, { key: 'sortOrder', label: '排序', kind: 'number' }] },
   stalls: { label: '窗口', fields: [{ key: 'name', label: '名称' }, { key: 'floorId', label: '楼层', kind: 'parent', resource: 'floors' }, { key: 'slug', label: '标识' }, { key: 'sortOrder', label: '排序', kind: 'number' }] },
   dishes: { label: '菜品', fields: [{ key: 'name', label: '名称' }, { key: 'canonicalKey', label: '菜品键' }] },
-  offerings: { label: '供应项', fields: [{ key: 'dishId', label: '菜品', kind: 'parent', resource: 'dishes' }, { key: 'stallId', label: '窗口', kind: 'parent', resource: 'stalls' }, { key: 'pricingMode', label: '价格方式', kind: 'choice', options: pricingOptions }] },
+  offerings: { label: '供应项', fields: [{ key: 'dishId', label: '菜品', kind: 'parent', resource: 'dishes' }, { key: 'stallId', label: '窗口', kind: 'parent', resource: 'stalls' }, { key: 'pricingMode', label: '价格方式', kind: 'choice', options: pricingOptions }, { key: 'pricingNote', label: '计价说明', listed: false }] },
 };
 export const resources = Object.keys(configs) as Resource[];
 export const isResource = (value: unknown): value is Resource => typeof value === 'string' && Object.hasOwn(configs, value);
