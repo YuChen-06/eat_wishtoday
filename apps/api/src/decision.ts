@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import type { PoolClient } from "pg";
 import { randomUUID } from "node:crypto";
 import {
   commandKey,
@@ -19,6 +20,7 @@ import {
   IdParamsSchema,
   EmptySchema,
   SessionInputSchema,
+  type SessionInput,
   SessionSchema,
   DrawSchema,
   AcceptInputSchema,
@@ -26,6 +28,52 @@ import {
   ProblemResponses,
 } from "@eat/contracts";
 import { catalogSql, toOffering } from "./catalog.js";
+
+type DecisionScope = {
+  school_id: string;
+  user_id: string;
+  campus_id: string | null;
+  filters: SessionInput["filters"];
+  excluded_dish_ids: string[];
+  excluded_stall_ids: string[];
+};
+
+async function decisionOfferings(client: PoolClient, session: DecisionScope, at: string, offeringId?: string) {
+  const school = await client.query(
+    "SELECT timezone FROM schools WHERE id=$1 AND enabled=true AND archived_at IS NULL",
+    [session.school_id],
+  );
+  if (!school.rowCount) return [];
+  const params: (string | string[])[] = [session.school_id, at];
+  let scope = "";
+  if (session.filters?.scope === "favorites") {
+    params.push(session.user_id);
+    scope += ` AND EXISTS(SELECT 1 FROM favorites fav WHERE fav.school_id=o.school_id AND fav.offering_id=o.id AND fav.user_id=$${params.length})`;
+  }
+  for (const [value, column] of [
+    [session.campus_id, "ca.id"],
+    [session.filters?.canteenId, "cn.id"],
+    [session.filters?.stallId, "st.id"],
+    [offeringId, "o.id"],
+  ] as const) {
+    if (value) {
+      params.push(value);
+      scope += ` AND ${column}=$${params.length}`;
+    }
+  }
+  for (const [values, column] of [
+    [session.excluded_dish_ids, "d.id"],
+    [session.excluded_stall_ids, "st.id"],
+  ] as const) {
+    if (values.length) {
+      params.push(values);
+      scope += ` AND ${column} <> ALL($${params.length}::uuid[])`;
+    }
+  }
+  const result = await client.query(catalogSql + scope + " ORDER BY o.id", params);
+  return result.rows.map(row => toOffering(row, school.rows[0].timezone, at));
+}
+
 function acceptanceResponse(row: any) {
   return {
     acceptanceId: row.id,
@@ -154,12 +202,6 @@ export function registerDecisionRoutes(
     async (request: any, reply: any) => {
       const p = await user(request, reply);
       if (!p) return;
-      const schoolInfo = (
-        await db().query(
-          "SELECT timezone FROM schools WHERE id=$1 AND enabled=true AND archived_at IS NULL",
-          [p.schoolId],
-        )
-      ).rows[0];
       const key = commandKey(request),
         digest = commandPayload(request);
       const result = await withTx(db(), async (client) => {
@@ -181,50 +223,12 @@ export function registerDecisionRoutes(
           throw failure(409, "session_closed", "决策会话已关闭");
         checkIfMatch(request, Number(session.revision));
         const at = new Date().toISOString();
-        const filters = session.filters ?? {};
-        const catalogParams: any[] = [p.schoolId, at];
-        let catalogScope = "";
-        if (filters.scope === "favorites") {
-          catalogParams.push(p.id);
-          catalogScope += ` AND EXISTS(SELECT 1 FROM favorites fav WHERE fav.school_id=o.school_id AND fav.offering_id=o.id AND fav.user_id=$${catalogParams.length})`;
-        }
-        for (const [value, column] of [
-          [session.campus_id, "ca.id"],
-          [filters.canteenId, "cn.id"],
-          [filters.stallId, "st.id"],
-        ] as const) {
-          if (value) {
-            catalogParams.push(value);
-            catalogScope += ` AND ${column}=$${catalogParams.length}`;
-          }
-        }
-        for (const [values, column] of [
-          [session.excluded_dish_ids ?? [], "d.id"],
-          [session.excluded_stall_ids ?? [], "st.id"],
-        ] as const) {
-          if (values.length) {
-            catalogParams.push(values);
-            catalogScope += ` AND ${column} <> ALL($${catalogParams.length}::uuid[])`;
-          }
-        }
-        const cr = await client.query(
-          catalogSql + catalogScope + " ORDER BY o.id",
-          catalogParams,
-        );
-        const offerings = cr.rows.map((row: any) => {
-          return toOffering(row, schoolInfo.timezone, at);
-        });
-        const filtered = filterCandidates(offerings as any, {
-          ...session.filters,
-          campusId: session.campus_id ?? undefined,
-          excludedDishIds: session.excluded_dish_ids ?? [],
-          excludedStallIds: session.excluded_stall_ids ?? [],
-        }) as any[];
+        const offerings = await decisionOfferings(client, session, at);
         const recent = await client.query(
           "SELECT snapshot->'offering'->>'dishId' AS dish_id FROM meal_logs WHERE school_id=$1 AND user_id=$2 AND occurred_at<=$3 ORDER BY occurred_at DESC,id DESC LIMIT 5",
           [p.schoolId, p.id, at],
         );
-        const picked = drawCandidate(filtered as any, {
+        const picked = drawCandidate(offerings, {
           recentDishIds: recent.rows.map((row) => row.dish_id).filter(Boolean),
         });
         if (!picked)
@@ -321,20 +325,13 @@ export function registerDecisionRoutes(
           throw failure(409, "state_conflict", "抽取结果已过期");
         if (session.status !== "open")
           throw failure(409, "session_closed", "决策会话已关闭");
-        const at = new Date().toISOString();
-        const current = await client.query(catalogSql + " AND o.id=$3", [
-          p.schoolId,
-          at,
-          session.latest_offering_id,
-        ]);
-        const zone = (
-          await client.query("SELECT timezone FROM schools WHERE id=$1", [
-            p.schoolId,
-          ])
-        ).rows[0].timezone;
-        if (!current.rowCount)
+        if (!session.latest_offering_id)
           throw failure(409, "offering_unavailable", "餐品当前不可用");
-        const accepted = toOffering(current.rows[0], zone, at);
+        const at = new Date().toISOString();
+        const current = await decisionOfferings(client, session, at, session.latest_offering_id);
+        const [accepted] = filterCandidates(current);
+        if (!accepted)
+          throw failure(409, "offering_unavailable", "餐品当前不可用");
         const nextRevision = Number(session.revision) + 1;
         await client.query(
           "UPDATE decision_sessions SET revision=$1 WHERE id=$2",

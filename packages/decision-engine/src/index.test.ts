@@ -3,18 +3,22 @@ import {availabilityAt, drawCandidate, drawWeightedCandidate, filterCandidates, 
 const candidate: CandidateOffering = {id:'1',dishId:'dish',stallId:'stall',campusId:'campus',canteenId:'canteen',availability:'available'};
 describe('decision engine', () => {
  it('applies hard exclusions and location independently', () => {
-  expect(filterCandidates([candidate],{campusId:'elsewhere'})).toEqual([]);
-  expect(filterCandidates([candidate],{excludedDishIds:['dish']})).toEqual([]);
-  expect(filterCandidates([candidate],{excludedStallIds:['stall']})).toEqual([]);
-  expect(filterCandidates([{...candidate,enabled:false}])).toEqual([]);
+  const unknown={...candidate,schoolId:'school',availability:'unknown' as const};
+  expect(filterCandidates([unknown],{schoolId:'elsewhere'})).toEqual([]);
+  expect(filterCandidates([unknown],{campusId:'elsewhere'})).toEqual([]);
+  expect(filterCandidates([unknown],{canteenId:'elsewhere'})).toEqual([]);
+  expect(filterCandidates([unknown],{stallId:'elsewhere'})).toEqual([]);
+  expect(filterCandidates([unknown],{excludedDishIds:['dish']})).toEqual([]);
+  expect(filterCandidates([unknown],{excludedStallIds:['stall']})).toEqual([]);
+  expect(filterCandidates([{...unknown,enabled:false}])).toEqual([]);
  });
- it('keeps only known-available offerings in the choice pool',()=>{
+ it('keeps available and unknown offerings in the choice pool',()=>{
   const second={...candidate,id:'2',canteenId:'canteen-two'};
   const otherCampus={...candidate,id:'3',campusId:'other-campus'};
   expect(filterCandidates([candidate,second,otherCampus],{campusId:'campus'})).toEqual([candidate,second]);
   const outsideHours={...candidate,availability:'unavailable' as const};
   const unknownHours={...candidate,availability:'unknown' as const};
-  expect(filterCandidates([outsideHours,unknownHours])).toEqual([]);
+  expect(filterCandidates([outsideHours,unknownHours])).toEqual([unknownHours]);
   const variable={...candidate,pricingMode:'variable' as const,price:null};expect(filterCandidates([variable])).toEqual([variable]);
  });
  it('never empties an all-recent eligible pool', () => {
@@ -27,9 +31,10 @@ describe('decision engine', () => {
   expect(()=>drawWeightedCandidate(['a'],[],()=>0)).toThrow(RangeError);
  });
  it('penalizes recent meals but keeps them possible', () => {
+  const unknown = {...candidate,availability:'unknown' as const};
   const other = {...candidate,id:'2',dishId:'other'};
-  expect(drawCandidate([candidate,other],{recentDishIds:['dish'],rng:()=>0})).toEqual(candidate);
-  expect(drawCandidate([candidate,other],{recentDishIds:['dish'],rng:()=>0.3})).toEqual(other);
+  expect(drawCandidate([unknown,other],{recentDishIds:['dish'],rng:()=>0})).toEqual(unknown);
+  expect(drawCandidate([unknown,other],{recentDishIds:['dish'],rng:()=>0.3})).toEqual(other);
  });
  it('is deterministic with seeded input', () => {
   const first=seededRandom(42),second=seededRandom(42);
@@ -58,13 +63,12 @@ describe('decision engine', () => {
   expect(availabilityAt(schedule,[],'America/New_York','2026-11-01T06:30:00Z')).toBe('available');
   expect(availabilityAt([{weekday:0,startMinute:120,endMinute:180,overnight:false}],[],'America/New_York','2026-03-08T07:30:00Z')).toBe('unavailable');
  });
- it('does not draw outside supply hours or with unknown schedules', () => {
+ it('does not draw outside supply hours', () => {
   const scheduled={...candidate,availability:'unavailable' as const,schedules:[{weekday:4,startMinute:660,endMinute:780,overnight:false}],exceptions:[]};
   expect(drawCandidate([scheduled],{rng:()=>0})).toBeNull();
   expect(availabilityAt(scheduled.schedules,[],'Asia/Shanghai','2026-10-08T08:00:00Z')).toBe('unavailable');
   expect(drawCandidate([scheduled],{filters:{excludedDishIds:['dish']}})).toBeNull();
   expect(drawCandidate([{...scheduled,enabled:false}])).toBeNull();
-  expect(drawCandidate([{...candidate,availability:'unknown'}])).toBeNull();
  });
  it('unknown schedules never imply available; closures override openings', () => {
   expect(availabilityAt([],[],'UTC','2026-10-08T12:00:00Z')).toBe('unknown');
