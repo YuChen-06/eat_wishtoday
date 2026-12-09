@@ -273,3 +273,7 @@ Shared appearance retains the stored accent and text-size identifiers. Light and
 ## 2026-12-09 — Draw eligibility for unknown supply hours
 
 Enabled catalog offerings with unknown supply hours can enter the same decision pool as offerings currently serving. Supply windows and closure exceptions still determine when an offering is unavailable. The public catalog filter `available=true` continues to require confirmed availability at the evaluation time. The API checks current eligibility again when saving a choice.
+
+## 2026-12-09 — Photo menu prices and unit pricing
+
+An optional Offering `pricingNote` carries a variable unit price such as `¥1.48/50克` through Admin CSV, public catalog and local snapshots. Fixed prices keep using `PriceHistory`. For the Longzihu batch, `valid_from` records when the quoted price takes effect in the published catalog. The observation CSV preserves its collection date and source photo. A student announcement identifies the November 24, 2026 photo menu prices. See the [batch report](data/henau-longzihu-canteen1-floor3-batch-report.md).

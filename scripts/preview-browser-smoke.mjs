@@ -34,7 +34,7 @@ try {
       await page.getByRole('link', { name: '发现', exact: true }).click();
       await expect(page.getByRole('heading', { name: '发现' })).toBeVisible();
       await expect(page.getByText('正在更新菜单…', { exact: true })).toHaveCount(0);
-      await expect(page.locator('main article').first()).toBeVisible();
+      await expect(page.locator('.offering-list .offering-card').first()).toBeVisible();
       await page.screenshot({ path: `${output}/${width}-${colorScheme}-explore.png`, fullPage: true });
       const campus = page.getByRole('combobox', { name: '校区', exact: true });
       if (await campus.count()) {
@@ -47,8 +47,8 @@ try {
       await page.getByRole('link', { name: '历史', exact: true }).click();
       await expect(page.getByRole('link', { name: '去选一餐' })).toBeVisible();
       await page.screenshot({ path: `${output}/${width}-${colorScheme}-history.png`, fullPage: true });
-      await page.getByRole('link', { name: '外观设置', exact: true }).click();
-      await expect(page.getByRole('heading', { name: '外观', exact: true })).toBeVisible();
+      await page.getByRole('link', { name: '设置', exact: true }).click();
+      await expect(page.getByRole('heading', { name: '设置', exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: '我的账号', exact: true })).toHaveCount(0);
       await expect(page.getByRole('button', { name: /登录/ })).toHaveCount(0);
       await page.screenshot({ path: `${output}/${width}-${colorScheme}-appearance.png`, fullPage: true });

@@ -37,11 +37,11 @@ For the built, revision-checked preview, use `npm run preview`. It builds, appli
 
 Direct HTTP IP preview is for anonymous browsing. Credential login and PWA validation require `http://localhost:58366` or an HTTPS origin. Admin sign-in and writes use the exact `BETTER_AUTH_URL` origin. `AUTH_TRUSTED_ORIGINS` configures legacy HENAU sessions. See [production topology and status](docs/deployment-cloudflare.md).
 
-Anonymous browsing needs no school or mail credentials. New draws can include enabled catalog offerings with open or unknown supply hours. Known closures exclude an offering from the draw. The Web refreshes displayed prices on foreground return and every five minutes while visible and online. `/admin` uses a dedicated password and session configured separately from student accounts. See [Admin authentication](docs/authentication.md) and [credential operations](docs/admin-credential-operations.md).
+Anonymous browsing needs no school or mail credentials. Decide offers a canteen selector when the campus has multiple canteens. Explore lists the campus menu with search and a canteen filter where applicable. New draws can include enabled offerings with open or unknown supply hours. Known closures exclude an offering from the draw. The Web refreshes displayed prices on foreground return and every five minutes while visible and online. A variable-price offering can show a unit price such as `¥1.48/50克`. See the [Longzihu catalog batch and its publication instructions](docs/data/henau-longzihu-canteen1-floor3-batch-report.md).
 
 Students can save a choice, add a past meal, and edit or delete records on this device. Settings holds appearance, text size, history clearing, and dining preference reset. The student MVP omits accounts, favorites, sharing, and cloud sync. After the app and menu have loaded online, the Web app can use its saved menu offline, with a warning to confirm availability and price at the stall.
 
-Admin uses a dedicated password account. Follow the credential operation guide
+Admin uses a dedicated password account and session. Follow the credential operation guide
 after the API has migrated the database:
 
 ```bash

@@ -52,11 +52,8 @@ test.describe('draw eligibility at night', () => {
     await page.getByRole('menuitem', { name: '今天不吃这道菜' }).click();
     await expect(page.getByTestId('draw')).toBeDisabled();
     await page.getByRole('link', { name: '查看菜单' }).click();
-    const unknownCard = page.locator('.offering-card').filter({ hasText: '时段待确认的主餐' });
-    await expect(unknownCard.getByText('时段待确认', { exact: true })).toBeVisible();
-    await expect(page.getByText('当前停供', { exact: true })).toHaveCount(3);
-    await page.getByRole('button', { name: '当前可选' }).click();
-    await expect(page.locator('.offering-card')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: '时段待确认的主餐' })).toBeVisible();
+    await expect(page.locator('.offering-card')).toHaveCount(4);
   });
 });
 
@@ -209,7 +206,7 @@ test('Decide deep links survive a same-campus refresh and clear on campus switch
   await expect(page.locator('.offering-card').first()).toBeVisible();
   const campus = page.getByRole('combobox', { name: '校区', exact: true });
   const canteen = page.getByRole('combobox', { name: '食堂', exact: true });
-  const scope = page.getByRole('button', { name: '食堂' });
+  const scope = page.getByRole('combobox', { name: '食堂' });
   const draw = page.getByTestId('draw');
   await expect(campus).toContainText('北校区');
   await canteen.click();

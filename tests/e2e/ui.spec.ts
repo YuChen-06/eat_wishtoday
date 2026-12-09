@@ -269,13 +269,18 @@ test('student navigation never attempts authentication even with a stale cookie'
 
 test('closed-time empty state offers all menus for browsing, not choosing', async ({ page }, info) => {
   await page.clock.setFixedTime(new Date('2026-10-10T16:00:00Z'));
+  await page.route('**/api/v1/offerings?**', async route => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.items = body.items.map((item: object) => ({ ...item, schedules: [{ weekday: 6, startMinute: 660, endMinute: 780, overnight: false }], exceptions: [] }));
+    await route.fulfill({ response, json: body });
+  });
   await page.goto('/');
   await expect(page.getByText('当前时段暂无可选菜品。', { exact: true })).toBeVisible();
   await expect(page.getByTestId('draw')).toBeDisabled();
   await screenshot(page, info, 'closed-time-decide');
   await page.getByRole('link', { name: '查看菜单' }).click();
   await expect.poll(() => page.locator('.offering-card').count()).toBeGreaterThan(3);
-  await expect(page.locator('.offering-card').first().locator('.offering-card-content')).toBeEnabled();
   await expect(page.locator('.offering-card').first().locator('.offering-card-content')).toBeEnabled();
   await screenshot(page, info, 'closed-time-all-menus');
 });

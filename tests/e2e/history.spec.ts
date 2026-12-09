@@ -88,7 +88,7 @@ test('settings scopes confirmed history clearing and preference reset separately
   await page.getByRole('button', { name: '关闭结果' }).click();
 
   await page.getByRole('link', { name: '设置', exact: true }).click();
-  await expect(page.getByRole('heading', { name: '关于项目' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '本机数据' })).toBeVisible();
   await page.getByRole('button', { name: '重置用餐偏好' }).click();
   await page.getByRole('button', { name: '确认重置' }).click();
   await expect(page.getByRole('combobox', { name: '校区' })).toContainText('北校区');

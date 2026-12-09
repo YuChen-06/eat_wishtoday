@@ -852,12 +852,16 @@ describe("Stage 03 API vertical slice", () => {
     const dish="00000000-0000-4000-8000-000000000052",offering="00000000-0000-4000-8000-000000000062";
     await pool.query("INSERT INTO dishes(id,school_id,name,canonical_key) VALUES($1,$2,'牛肉面更正项','correction-target')",[dish,schoolA]);
     await pool.query("INSERT INTO offerings(id,school_id,dish_id,stall_id) VALUES($1,$2,$3,$4)",[offering,schoolA,dish,stallA]);
-    await pool.query("INSERT INTO price_history(offering_id,amount,currency,valid_from,valid_until) VALUES($1,4.25,'CNY','2000-01-01T00:00:00Z','2010-01-01T00:00:00Z')",[offering]);
-    const meal=await app.inject({method:"POST",url:"/api/v1/meal-logs",headers:command(),payload:{source:"manual",label:"误记的文字",occurredAt:new Date().toISOString()}});
-    const corrected=await app.inject({method:"PATCH",url:`/api/v1/meal-logs/${meal.json().id}`,headers:{...authA,"if-match":meal.headers.etag!},payload:{offeringId:offering,occurredAt:"2005-01-01T04:00:00.000Z"}});
-    expect(corrected.statusCode).toBe(200);expect(corrected.json().snapshot).toMatchObject({label:"牛肉面更正项",price:"4.25",priceSource:"historical",offering:{id:offering,dishName:"牛肉面更正项"}});
-    const noKnownPrice=await app.inject({method:"PATCH",url:`/api/v1/meal-logs/${meal.json().id}`,headers:{...authA,"if-match":corrected.headers.etag!},payload:{occurredAt:"1999-01-01T04:00:00.000Z"}});
-    expect(noKnownPrice.json().snapshot.price).toBeNull();
+    try {
+      await pool.query("INSERT INTO price_history(offering_id,amount,currency,valid_from,valid_until) VALUES($1,4.25,'CNY','2000-01-01T00:00:00Z','2010-01-01T00:00:00Z')",[offering]);
+      const meal=await app.inject({method:"POST",url:"/api/v1/meal-logs",headers:command(),payload:{source:"manual",label:"误记的文字",occurredAt:new Date().toISOString()}});
+      const corrected=await app.inject({method:"PATCH",url:`/api/v1/meal-logs/${meal.json().id}`,headers:{...authA,"if-match":meal.headers.etag!},payload:{offeringId:offering,occurredAt:"2005-01-01T04:00:00.000Z"}});
+      expect(corrected.statusCode).toBe(200);expect(corrected.json().snapshot).toMatchObject({label:"牛肉面更正项",price:"4.25",priceSource:"historical",offering:{id:offering,dishName:"牛肉面更正项"}});
+      const noKnownPrice=await app.inject({method:"PATCH",url:`/api/v1/meal-logs/${meal.json().id}`,headers:{...authA,"if-match":corrected.headers.etag!},payload:{occurredAt:"1999-01-01T04:00:00.000Z"}});
+      expect(noKnownPrice.json().snapshot.price).toBeNull();
+    } finally {
+      await pool.query("UPDATE offerings SET archived_at=now() WHERE id=$1", [offering]);
+    }
   });
   it("rolls back business rows and receipts when required event insertion fails", async () => {
     await pool.query(

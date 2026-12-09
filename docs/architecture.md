@@ -36,7 +36,7 @@ The student MVP prioritizes anonymous meal decisions, campus menu browsing, and 
 
 ## Approval boundary
 
-New draws check the selected campus, active catalog, daily exclusions, and confirmed supply hours at draw time. Accepting an existing result saves an on-device choice snapshot, including after its supply window ends. Recording the meal is a separate step. The retained authenticated API requires the latest result of an open, revision-matched session and an active catalog hierarchy.
+New draws check the selected campus and canteen scope, active catalog, daily exclusions, and supply status at draw time. Enabled offerings with open or unknown hours qualify. The public API filter `available=true` requires confirmed availability. The student app saves the displayed result as an on-device choice snapshot and records the meal separately. The retained authenticated API rechecks eligibility at acceptance for the latest result of an open, revision-matched session.
 
 Decide accepts a canteen link from Explore when the canteen appears in the selected campus catalog, including when its offerings are currently unavailable. Changing campuses clears the scope. If a live catalog confirms that a linked canteen is absent, Decide clears the query and uses all canteens.
 
@@ -74,7 +74,7 @@ Bootstrap and each public list response read the catalog revision and rows in on
 
 The retained submission API stores authenticated wayfinding proposals, Offering corrections and product feedback. Rows are school- and owner-scoped with typed targets, status, request digest and idempotency key. Admin can review existing submissions and private proposal media. Approving a wayfinding photo creates `StallMedia`, increments the catalog revision, writes audit, and resolves the submission in one transaction. Public media access begins after that association commits.
 
-The student list and result show Dish, Stall, location and price. Offering detail adds availability and wayfinding when data exists. Fixed missing price says “价格暂缺” and variable price says “价格以现场为准”. Public responses omit individual Rating comments.
+The student list, result and detail show the dish, stall, location and price. Detail includes window photos when present. Fixed missing price says “价格暂缺”. Variable prices show `pricingNote` when supplied and “价格以现场为准” otherwise. Public responses omit individual Rating comments.
 
 Announcements are school- or campus-scoped records with an enabled time window, revision, audit, optional internal CTA, and a `dismissible` flag. Decide and Explore show the active announcement collapsed and render no placeholder when none is active. Dismissal is local to the announcement ID and revision. New CTAs can target Explore, History, and Offering detail. Existing announcements with retired destinations display their text. Admin previews the edited fields. `npm run ops -- ... --json --school <uuid>` is a bounded read-only inspection CLI that requires an explicit school when multiple schools exist.
 
