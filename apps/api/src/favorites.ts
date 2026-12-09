@@ -6,7 +6,7 @@ import { toOffering } from "./catalog.js";
 
 const selection = `SELECT fav.id,fav.school_id,fav.offering_id,fav.created_at,
  o.dish_id,d.name dish_name,o.stall_id,s.name stall_name,f.id floor_id,f.label floor_label,c.id canteen_id,c.name canteen_name,ca.id campus_id,ca.name campus_name,sch.timezone,
- price.amount price,price.currency,
+ o.pricing_mode,o.pricing_note,price.amount price,price.currency,
  COALESCE((SELECT json_agg(json_build_object('weekday',os.weekday,'startMinute',os.start_minute,'endMinute',os.end_minute,'overnight',os.overnight,'effectiveFrom',os.effective_from,'effectiveUntil',os.effective_until)) FROM offering_schedules os WHERE os.offering_id=o.id),'[]'::json) schedules,
  COALESCE((SELECT json_agg(json_build_object('localDate',ae.local_date,'startMinute',ae.start_minute,'endMinute',ae.end_minute,'kind',ae.kind)) FROM availability_exceptions ae WHERE ae.offering_id=o.id),'[]'::json) exceptions,
  (o.enabled AND o.archived_at IS NULL AND d.enabled AND d.archived_at IS NULL AND s.enabled AND s.archived_at IS NULL AND f.enabled AND f.archived_at IS NULL AND c.enabled AND c.archived_at IS NULL AND ca.enabled AND ca.archived_at IS NULL) AS active

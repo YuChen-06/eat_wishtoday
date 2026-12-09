@@ -7,6 +7,7 @@ import { failure, withTx } from './commands.js';
 import { sendProblem } from './problems.js';
 
 export function toOffering(row: any, timezone = 'Asia/Shanghai', at: Date | string = new Date()): Offering {
+  const variable = row.pricing_mode === 'variable';
   const schedules = (row.schedules ?? []).map((x: any) => ({
     weekday: x.weekday, startMinute: x.startMinute, endMinute: x.endMinute, overnight: Boolean(x.overnight),
     ...(x.effectiveFrom ? { effectiveFrom: x.effectiveFrom } : {}),
@@ -20,13 +21,14 @@ export function toOffering(row: any, timezone = 'Asia/Shanghai', at: Date | stri
     stallId: row.stall_id, stallName: row.stall_name, campusId: row.campus_id, campusName: row.campus_name,
     canteenId: row.canteen_id, canteenName: row.canteen_name, floorId: row.floor_id, floorLabel: row.floor_label,
     pricingMode: row.pricing_mode ?? 'fixed',
-    price: row.price == null ? null : String(row.price), currency: row.currency ?? 'CNY',
+    pricingNote: variable ? row.pricing_note ?? null : null,
+    price: variable || row.price == null ? null : String(row.price), currency: row.currency ?? 'CNY',
     availability: availabilityAt(schedules, exceptions, timezone, at, true), enabled: true, schedules, exceptions,
     ...(row.image_url ? { imageUrl: row.image_url } : {}),
   };
 }
 export const catalogSql=`SELECT o.id,o.school_id,o.dish_id,d.name AS dish_name,o.stall_id,st.name AS stall_name,ca.id AS campus_id,ca.name AS campus_name,cn.id AS canteen_id,cn.name AS canteen_name,f.id AS floor_id,f.label AS floor_label,
- o.pricing_mode,price.amount AS price,price.currency,
+ o.pricing_mode,o.pricing_note,price.amount AS price,price.currency,
  COALESCE((SELECT json_agg(json_build_object('weekday',os.weekday,'startMinute',os.start_minute,'endMinute',os.end_minute,'overnight',os.overnight,'effectiveFrom',os.effective_from,'effectiveUntil',os.effective_until)) FROM offering_schedules os WHERE os.offering_id=o.id),'[]'::json) AS schedules,
  COALESCE((SELECT json_agg(json_build_object('localDate',ae.local_date,'startMinute',ae.start_minute,'endMinute',ae.end_minute,'kind',ae.kind)) FROM availability_exceptions ae WHERE ae.offering_id=o.id),'[]'::json) AS exceptions
  FROM offerings o JOIN dishes d ON d.id=o.dish_id JOIN stalls st ON st.id=o.stall_id JOIN floors f ON f.id=st.floor_id JOIN canteens cn ON cn.id=f.canteen_id JOIN campuses ca ON ca.id=cn.campus_id

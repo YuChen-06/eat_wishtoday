@@ -18,23 +18,68 @@ test('application renders when crypto.randomUUID is unavailable', async ({ page 
   expect(pageErrors).toEqual([]);
 });
 
-test('browser excludes ended schedules and missing hours even when payload says available', async ({ page }) => {
-  await page.clock.setFixedTime(new Date('2026-10-12T18:00:00Z'));
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.route('**/api/v1/offerings?**', async route => {
-    const response = await route.fetch();
-    const body = await response.json();
-    body.items = body.items.map((item: object, index: number) => ({ ...item, availability: 'available', schedules: index === 0 ? [] : Array.from({ length: 7 }, (_, weekday) => ({ weekday, startMinute: 660, endMinute: 780, overnight: false })), exceptions: [] }));
-    await route.fulfill({ response, json: body });
+test.describe('draw eligibility at night', () => {
+  test.use({ serviceWorkers: 'block' });
+  test('browser draws and saves unknown hours while excluding closed and disabled offerings', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-10-12T18:00:00Z'));
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.route('**/api/v1/offerings?**', async route => {
+      const response = await route.fetch();
+      const body = await response.json();
+      const [unknown, ended, closed, disabled] = body.items;
+      const items = [
+        { ...unknown, dishName: '时段待确认的主餐', availability: 'unknown', schedules: [], exceptions: [] },
+        { ...ended, availability: 'available', schedules: [{ weekday: 2, startMinute: 660, endMinute: 780, overnight: false }], exceptions: [] },
+        { ...closed, availability: 'unknown', schedules: [], exceptions: [{ localDate: '2026-10-13', startMinute: 0, endMinute: 1440, kind: 'closed' }] },
+        { ...disabled, enabled: false, availability: 'unknown', schedules: [], exceptions: [] },
+      ];
+      await route.fulfill({ response, json: { ...body, items, nextCursor: null } });
+    });
+    await page.goto('/');
+    await page.getByTestId('draw').click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.locator('.reel-dish')).toHaveText('时段待确认的主餐');
+    await page.getByTestId('reroll').click();
+    await expect(dialog.locator('.reel-dish')).toHaveText('时段待确认的主餐');
+    await page.getByTestId('accept').click();
+    await expect(dialog.getByTestId('record-meal')).toBeEnabled();
+    const [saved] = await localRows(page, 'acceptances');
+    expect(saved.offering).toMatchObject({ dishName: '时段待确认的主餐', availability: 'unknown' });
+    await page.reload();
+    await expect(page.getByText('已决定，待记录')).toBeVisible();
+    await page.getByTestId('draw').click();
+    await dialog.getByRole('button', { name: '更多操作' }).click();
+    await page.getByRole('menuitem', { name: '今天不吃这道菜' }).click();
+    await expect(page.getByTestId('draw')).toBeDisabled();
+    await page.getByRole('link', { name: '查看菜单' }).click();
+    await expect(page.getByRole('heading', { name: '时段待确认的主餐' })).toBeVisible();
+    await expect(page.locator('.offering-card')).toHaveCount(4);
   });
-  await page.goto('/');
-  await expect(page.getByText('当前时段暂无可选菜品。', { exact: true })).toBeVisible();
-  await expect(page.getByTestId('draw')).toBeDisabled();
-  await page.getByRole('link', { name: '查看菜单' }).click();
-  await expect(page.locator('.offering-card').first()).toContainText('时段待确认');
-  await expect(page.locator('.offering-card').nth(1)).toContainText('当前停供');
-  await page.getByRole('button', { name: '当前可选' }).click();
-  await expect(page.locator('.offering-card')).toHaveCount(0);
+
+  for (const change of ['closed', 'removed'] as const) {
+    test(`first acceptance rejects a ${change} offering after catalog refresh`, async ({ page }) => {
+      let refreshed = false;
+      await page.route('**/api/v1/offerings?*', async route => {
+        const response = await route.fetch();
+        const body = await response.json();
+        const [offering] = body.items;
+        const exceptions = refreshed && change === 'closed'
+          ? [{ localDate: '2026-10-12', startMinute: 0, endMinute: 1440, kind: 'closed' }]
+          : [];
+        const items = refreshed && change === 'removed' ? [] : [{ ...offering, schedules: [], exceptions }];
+        await route.fulfill({ response, json: { ...body, items, nextCursor: null } });
+      });
+      await page.goto('/');
+      await page.getByTestId('draw').click();
+      await expect(page.getByTestId('reroll')).toBeEnabled();
+      refreshed = true;
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await expect(page.getByTestId('reroll')).toBeDisabled();
+      await page.getByTestId('accept').click();
+      await expect(page.getByRole('dialog').getByRole('alert')).toHaveText('这道菜当前不可选，请再抽一次或查看菜单。');
+      expect(await localRows(page, 'acceptances')).toEqual([]);
+    });
+  }
 });
 
 test('a draw rechecks eligibility between availability timer ticks', async ({ page }) => {
@@ -143,10 +188,8 @@ test('anonymous vertical flow preserves identity and price across campus/filter/
   await expect(page.getByRole('combobox', { name: '校区' })).toContainText('北校区');
   await expect(page.locator('.offering-card').first()).toBeVisible();
   await expect(page.getByText('正在加载菜单…', { exact: true })).toHaveCount(0);
-  const allDayCount = await page.locator('.offering-card').count();
-  await page.getByRole('button', { name: '当前可选' }).click();
-  await expect.poll(() => page.locator('.offering-card').count()).toBeLessThan(allDayCount);
-  await expect(page.locator('.unavailable-label')).toHaveCount(0);
+  const allDayCount = await page.locator('.offering-card' ).count();
+  await expect(page.locator('.offering-card' )).toHaveCount(allDayCount);
   await page.getByRole('link', { name: '决定', exact: true }).click();
   await decideAndRecord(page);
 });
@@ -170,12 +213,11 @@ test('Explore filters stay local and Decide starts with all canteens', async ({ 
   await expect(page.getByRole('heading', { name: '没有符合筛选条件的菜品' })).toBeVisible();
   await page.getByRole('searchbox').fill('');
   await page.getByRole('button', { name: '从这个食堂帮我选' }).click();
-  await expect(page.locator('.decision-scope summary')).toContainText(canteenName);
+  await expect(page.locator('.decision-scope')).toContainText(canteenName);
   await page.getByRole('link', { name: '发现', exact: true }).click();
   await page.getByRole('link', { name: '决定', exact: true }).click();
   await expect(page).toHaveURL('/');
-  await page.locator('.decision-scope summary').click();
-  await expect(page.getByRole('combobox', { name: '食堂' })).toContainText('全部食堂');
+  await expect(page.locator('.decision-scope')).toContainText('全部食堂');
   expect(requests).toEqual([]);
   await page.getByRole('link', { name: '发现', exact: true }).click();
   await page.locator('.offering-card').first().getByRole('link').click();
@@ -189,7 +231,7 @@ test('Decide deep links survive a same-campus refresh and clear on campus switch
   await expect(page.locator('.offering-card').first()).toBeVisible();
   const campus = page.getByRole('combobox', { name: '校区', exact: true });
   const canteen = page.getByRole('combobox', { name: '食堂', exact: true });
-  const scope = page.locator('.decision-scope summary');
+  const scope = page.getByRole('combobox', { name: '食堂' });
   const draw = page.getByTestId('draw');
   await expect(campus).toContainText('北校区');
   await canteen.click();
@@ -241,17 +283,16 @@ test.describe('a canteen deep link with an unavailable menu', () => {
     await page.route('**/api/v1/offerings?*', async route => {
       const response = await route.fetch();
       const body = await response.json();
-      body.items = body.items.map((item: { canteenId: string }) => item.canteenId === canteenId ? { ...item, schedules: [], exceptions: [] } : item);
+      body.items = body.items.map((item: { canteenId: string }) => item.canteenId === canteenId ? { ...item, schedules: [{ weekday: 1, startMinute: 780, endMinute: 840, overnight: false }], exceptions: [] } : item);
       await route.fulfill({ response, json: body });
     });
     await page.goto(deepLink);
-    const scope = page.locator('.decision-scope summary');
+    const scope = page.locator('.decision-scope');
     const draw = page.getByTestId('draw');
     await expect(page.getByText('当前食堂暂无可选菜品。')).toBeVisible();
     await expect(scope).toContainText('北校区一食堂');
     await expect(draw).toBeDisabled();
     await expect(page).toHaveURL(deepLink);
-    await scope.click();
     await page.getByRole('combobox', { name: '食堂', exact: true }).click();
     await page.getByRole('option', { name: '全部食堂', exact: true }).click();
     await expect(draw).toBeEnabled();
@@ -326,6 +367,11 @@ test('network failure while browser remains online clearly marks cached catalog 
   await expect(page.getByRole('dialog')).toContainText('离线菜单，价格和可售状态请到窗口确认。');
   await page.clock.setFixedTime(new Date('2026-10-12T18:00:00Z'));
   await page.reload();
-  await expect(page.getByText('当前时段暂无可选菜品。', { exact: true })).toBeVisible();
-  await expect(page.getByTestId('draw')).toBeDisabled();
+  await page.getByTestId('draw').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('离线菜单，价格和可售状态请到窗口确认。');
+  await dialog.getByTestId('accept').click();
+  await expect(dialog.getByTestId('record-meal')).toBeEnabled();
+  const [saved] = await localRows(page, 'acceptances');
+  expect(saved.offering.availability).toBe('unknown');
 });

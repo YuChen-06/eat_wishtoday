@@ -11,15 +11,17 @@ export type AdminPage<T> = { items: T[]; nextCursor: string | null };
 
 // Catalog
 const SortOrder = Type.Integer({ minimum: -1000000, maximum: 1000000 });
+export const PricingNoteSchema = Type.String({ minLength: 1, maxLength: 200, pattern: '^(?=.*\\S)[^\\u0000\\r\\n]+$', description: 'Variable-pricing display text, for example ¥1.48/50克. The whole-meal price is null.' });
+const NullablePricingNote = Type.Union([PricingNoteSchema, Type.Null()]);
 const OptionalFields = { sortOrder: Type.Optional(SortOrder), enabled: Type.Optional(Type.Boolean()), archived: Type.Optional(Type.Boolean()) };
 const CampusList = Type.Optional(Type.Array(Type.String({ minLength: 1, maxLength: 200 }), { maxItems: 100 }));
 const CampusFields = { address: Type.Optional(Type.String({ maxLength: 200 })), overview: Type.Optional(Type.String({ maxLength: 500 })), colleges: CampusList, majors: CampusList, guidance: Type.Optional(Type.Array(Type.String({ minLength: 1, maxLength: 500 }), { maxItems: 50 })) };
 const CatalogFields = {
   campusId: Type.Optional(Id), canteenId: Type.Optional(Id), floorId: Type.Optional(Id), dishId: Type.Optional(Id), stallId: Type.Optional(Id),
-  slug: Type.Optional(Name), name: Type.Optional(Name), label: Type.Optional(Name), canonicalKey: Type.Optional(Type.Union([Name, Type.Null()])), pricingMode: Type.Optional(Type.Union([Type.Literal('fixed'), Type.Literal('variable')])), ...CampusFields, ...OptionalFields,
+  slug: Type.Optional(Name), name: Type.Optional(Name), label: Type.Optional(Name), canonicalKey: Type.Optional(Type.Union([Name, Type.Null()])), pricingMode: Type.Optional(Type.Union([Type.Literal('fixed'), Type.Literal('variable')])), pricingNote: Type.Optional(NullablePricingNote), ...CampusFields, ...OptionalFields,
 };
 export const AdminCatalogCreateSchema = Type.Object(CatalogFields, { additionalProperties: false, description: 'Allowed and required fields depend on the resource; application validation enforces resource-specific requirements.' });
-export const AdminCatalogUpdateSchema = Type.Object({ slug: Type.Optional(Name), name: Type.Optional(Name), label: Type.Optional(Name), canonicalKey: Type.Optional(Type.Union([Name, Type.Null()])), pricingMode: Type.Optional(Type.Union([Type.Literal('fixed'), Type.Literal('variable')])), ...CampusFields, ...OptionalFields }, { additionalProperties: false, minProperties: 1, description: 'Editable fields depend on the resource; parent identities cannot be changed.' });
+export const AdminCatalogUpdateSchema = Type.Object({ slug: CatalogFields.slug, name: CatalogFields.name, label: CatalogFields.label, canonicalKey: CatalogFields.canonicalKey, pricingMode: CatalogFields.pricingMode, pricingNote: CatalogFields.pricingNote, ...CampusFields, ...OptionalFields }, { additionalProperties: false, minProperties: 1, description: 'Editable fields depend on the resource; parent identities cannot be changed.' });
 export const AdminCatalogListQuerySchema = object({
   q: Type.Optional(Type.String({ maxLength: 100 })), enabled: Type.Optional(Type.Union([Type.Literal('true'), Type.Literal('false')])),
   archived: Type.Optional(Type.Union([Type.Literal('true'), Type.Literal('false')])), cursor: Type.Optional(Type.String({ maxLength: 2000 })), limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100 })),
@@ -33,7 +35,7 @@ export const AdminCanteenSchema = object({ id: Id, campusId: Id, slug: Name, nam
 export const AdminFloorSchema = object({ id: Id, canteenId: Id, label: Name, sortOrder: Type.Integer(), enabled: Type.Boolean(), archivedAt: NullableInstant, revision: Type.Integer() });
 export const AdminStallSchema = object({ id: Id, floorId: Id, slug: Name, name: Name, sortOrder: Type.Integer(), enabled: Type.Boolean(), archivedAt: NullableInstant, revision: Type.Integer() });
 export const AdminDishSchema = object({ id: Id, name: Name, canonicalKey: Type.Union([Name, Type.Null()]), enabled: Type.Boolean(), archivedAt: NullableInstant, revision: Type.Integer() });
-export const AdminOfferingSchema = object({ id: Id, dishId: Id, stallId: Id, pricingMode: Type.Union([Type.Literal('fixed'), Type.Literal('variable')]), enabled: Type.Boolean(), archivedAt: NullableInstant, revision: Type.Integer(), dishName: Type.String(), stallName: Type.String(), canteenName: Type.String(), campusId: Id, currentPrice: Type.Union([Decimal, Type.Null()]) });
+export const AdminOfferingSchema = object({ id: Id, dishId: Id, stallId: Id, pricingMode: Type.Union([Type.Literal('fixed'), Type.Literal('variable')]), pricingNote: NullablePricingNote, enabled: Type.Boolean(), archivedAt: NullableInstant, revision: Type.Integer(), dishName: Type.String(), stallName: Type.String(), canteenName: Type.String(), campusId: Id, currentPrice: Type.Union([Decimal, Type.Null()]) });
 export type AdminCampus = Static<typeof AdminCampusSchema>;
 export type AdminCanteen = Static<typeof AdminCanteenSchema>;
 export type AdminFloor = Static<typeof AdminFloorSchema>;
@@ -49,7 +51,7 @@ export const AdminCatalogBulkEditSchema = object({ items: Type.Array(object({ id
 export type AdminCatalogBulkEdit = Static<typeof AdminCatalogBulkEditSchema>;
 export const AdminCatalogBulkEditResultSchema = object({ items: Type.Array(AdminCatalogItemSchema) });
 export type AdminCatalogBulkEditResult = Static<typeof AdminCatalogBulkEditResultSchema>;
-export const AdminMenuItemCreateSchema = object({ dishKey: Type.String({ pattern: '^[a-z0-9][a-z0-9._-]{0,79}$' }), dishName: Name, pricingMode: Type.Union([Type.Literal('fixed'), Type.Literal('variable')]), price: Type.Optional(Decimal), enabled: Type.Optional(Type.Boolean()) });
+export const AdminMenuItemCreateSchema = object({ dishKey: Type.String({ pattern: '^[a-z0-9][a-z0-9._-]{0,79}$' }), dishName: Name, pricingMode: Type.Union([Type.Literal('fixed'), Type.Literal('variable')]), pricingNote: CatalogFields.pricingNote, price: Type.Optional(Decimal), enabled: Type.Optional(Type.Boolean()) });
 export type AdminMenuItemCreate = Static<typeof AdminMenuItemCreateSchema>;
 export const AdminMenuItemResultSchema = object({ dishId: Id, offeringId: Id, pricingMode: Type.String(), revision: Type.Integer() });
 export type AdminMenuItemResult = Static<typeof AdminMenuItemResultSchema>;
@@ -90,13 +92,13 @@ export const AdminAuditPageSchema = object({ timezone: Type.String(), items: Typ
 export type AdminAuditPage = Static<typeof AdminAuditPageSchema>;
 
 // Catalog CSV import
-export const AdminCatalogCsvColumns = ['schemaVersion','campusName','canteenName','floorName','stallName','stallId','dishKey','dishName','pricingMode','price','currency','enabled'] as const;
-export const AdminCatalogCsvFormat = `Current headers: ${AdminCatalogCsvColumns.join(',')}; schemaVersion must be 1.`;
+export const AdminCatalogCsvColumns = ['schemaVersion','campusName','canteenName','floorName','stallName','stallId','dishKey','dishName','pricingMode','price','currency','enabled','pricingNote'] as const;
+export const AdminCatalogCsvFormat = `Current headers: ${AdminCatalogCsvColumns.join(',')}; schemaVersion must be 1. Omit the final pricingNote column to preserve existing variable-pricing notes. An empty cell clears the note. Only variable rows may include a note and their price cell must be empty.`;
 export const AdminCatalogImportUploadSchema = Type.Any({ description: `Required multipart file part named file. ${AdminCatalogCsvFormat}` });
 export const AdminCatalogImportSummarySchema = Type.Object({
   digest: Type.String({ pattern: '^[a-f0-9]{64}$' }), catalogRevision: Type.Integer(),
   counts: Type.Object({ create: Type.Integer(), update: Type.Integer(), unchanged: Type.Integer(), warning: Type.Integer(), error: Type.Integer() }),
-  rows: Type.Array(Type.Object({ row: Type.Integer(), action: Type.String(), campusName: Type.String(), canteenName: Type.String(), floorName: Type.String(), stallName: Type.String(), stallId: Type.String(), dishKey: Type.String(), dishName: Type.String(), pricingMode: Type.String(), offeringId: Type.Union([Type.String(), Type.Null()]), price: Type.String(), currency: Type.String(), errors: Type.Array(Type.Object({ field: Type.String(), reason: Type.String() })), warnings: Type.Array(Type.String()) })),
+  rows: Type.Array(Type.Object({ row: Type.Integer(), action: Type.String(), campusName: Type.String(), canteenName: Type.String(), floorName: Type.String(), stallName: Type.String(), stallId: Type.String(), dishKey: Type.String(), dishName: Type.String(), pricingMode: Type.String(), pricingNote: NullablePricingNote, offeringId: Type.Union([Type.String(), Type.Null()]), price: Type.String(), currency: Type.String(), errors: Type.Array(Type.Object({ field: Type.String(), reason: Type.String() })), warnings: Type.Array(Type.String()) })),
 });
 export type AdminCatalogImportSummary = Static<typeof AdminCatalogImportSummarySchema>;
 export const AdminCatalogImportCommitHeadersSchema = Type.Object({ 'if-match': Type.String({ pattern: '^"[0-9]+"$' }), 'x-import-digest': Type.String({ pattern: '^[a-f0-9]{64}$' }) }, { additionalProperties: true });

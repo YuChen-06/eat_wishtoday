@@ -199,7 +199,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.route('**/api/v1/offerings?*', async route => {
       const response = await route.fetch();
       const catalog = await response.json();
-      catalog.items = [{ ...catalog.items[0], dishName: `${longName}手工牛肉烩面`, canteenName: longName, stallName: longName, pricingMode: 'variable', schedules: [{ weekday: 1, startMinute: 0, endMinute: 1439, overnight: false }], exceptions: [] }];
+      catalog.items = [{ ...catalog.items[0], dishName: `${longName}手工牛肉烩面`, canteenName: longName, stallName: longName, pricingMode: 'variable', pricingNote: '¥1.48/50克', price: null, schedules: [{ weekday: 1, startMinute: 0, endMinute: 1439, overnight: false }], exceptions: [] }];
       await route.fulfill({ response, json: catalog });
     });
     await page.goto('/');
@@ -215,6 +215,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await draw.click();
       const sheet = page.getByRole('dialog');
       await expect(sheet.locator('.reel-dish')).toHaveText(`${longName}手工牛肉烩面`);
+      await expect(sheet.getByText('¥1.48/50克')).toBeVisible();
       await expect(sheet.getByTestId('accept')).toBeInViewport();
       await expect(sheet.getByTestId('reroll')).toBeInViewport();
       expect(await sheet.evaluate(node => parseFloat(getComputedStyle(node).paddingBottom))).toBeGreaterThan(34);
@@ -224,7 +225,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(draw).toBeFocused();
       await page.getByRole('link', { name: '发现', exact: true }).click();
       await expect(page.getByRole('heading', { name: `${longName}手工牛肉烩面` })).toBeVisible();
-      await expect(page.getByText('价格以现场为准').first()).toBeVisible();
+      await expect(page.getByText('¥1.48/50克').first()).toBeVisible();
       await noOverflow(page);
       expect(await page.getByRole('navigation', { name: '主要导航' }).evaluate(node => parseFloat(getComputedStyle(node).paddingBottom))).toBeGreaterThan(34);
       await page.screenshot({ path: info.outputPath(`explore-${width}.png`) });
@@ -266,16 +267,20 @@ test('student navigation never attempts authentication even with a stale cookie'
 });
 
 
-test('closed-time empty state offers all menus without making closed offerings selectable', async ({ page }, info) => {
+test('closed-time empty state offers all menus for browsing, not choosing', async ({ page }, info) => {
   await page.clock.setFixedTime(new Date('2026-10-10T16:00:00Z'));
+  await page.route('**/api/v1/offerings?**', async route => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.items = body.items.map((item: object) => ({ ...item, schedules: [{ weekday: 6, startMinute: 660, endMinute: 780, overnight: false }], exceptions: [] }));
+    await route.fulfill({ response, json: body });
+  });
   await page.goto('/');
   await expect(page.getByText('当前时段暂无可选菜品。', { exact: true })).toBeVisible();
   await expect(page.getByTestId('draw')).toBeDisabled();
   await screenshot(page, info, 'closed-time-decide');
   await page.getByRole('link', { name: '查看菜单' }).click();
   await expect.poll(() => page.locator('.offering-card').count()).toBeGreaterThan(3);
-  await expect(page.getByRole('button', { name: '当前可选' })).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('.unavailable-label').first()).toBeVisible();
   await expect(page.locator('.offering-card').first().locator('.offering-card-content')).toBeEnabled();
   await screenshot(page, info, 'closed-time-all-menus');
 });

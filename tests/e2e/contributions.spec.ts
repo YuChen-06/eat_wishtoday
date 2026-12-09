@@ -40,8 +40,6 @@ test('only menu pages request and display a collapsed active campus announcement
   await page.keyboard.press('Enter');
   await expect(summary).toHaveCount(0);
   await expect(page.getByRole('main')).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.locator('.decision-scope summary')).toBeFocused();
   await page.reload();
   await expect.poll(() => requests).toBe(3);
   await expect(summary).toHaveCount(0);

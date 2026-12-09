@@ -78,6 +78,24 @@ request to `/admin` reaches Access, that an authorized operator can reach the
 Admin sign-in page, and that the independent Admin session and catalog grant
 still control access to Admin API data.
 
+### Service worker cache rule
+
+The Cloudflare `http_request_cache_settings` rule matches host `eat.ychub.xyz`
+and the exact path `/sw.js`. It sets `browser_ttl.mode` to `respect_origin`.
+The operator purged the existing public `/sw.js` URL on December 9, 2026.
+nginx sends `Cache-Control: no-store` on `/sw.js` on all response statuses.
+
+After replacing Web, fetch `/sw.js` from the origin and twice through HTTPS to
+check that each response returns 200 with `Cache-Control: no-store`, without a
+Cloudflare cache hit or positive `Age`. Compare the public script with the
+local origin script and open the student app in a browser with an existing
+worker to confirm the registration can update.
+
+```bash
+curl --noproxy '*' -fsS -D - -o /dev/null -H 'Host: eat.ychub.xyz' "http://$direct/sw.js"
+curl -fsS -D - -o /dev/null https://eat.ychub.xyz/sw.js
+```
+
 ## Backup
 
 ```bash
@@ -90,6 +108,18 @@ The pre-cutover dump from the old host database is kept in `.local/` during the
 pilot.
 
 ## Verification log
+
+### 2026-12-09 — Live pilot service worker
+
+- Chrome verified deployed revision `48d1adf` over two proxy paths. The
+  service worker activated, controlled a subsequent tab, and precached all
+  20 entries. Ordinary page requests returned 200. The observed 503 responses
+  carried `cf-speculation-refused` and occurred on speculative prefetches.
+- Cloudflare had overridden the origin's worker caching policy with a
+  four-hour browser TTL. An isolated test of the same build installed and
+  activated the worker with `max-age=14400` and with `no-cache`. The earlier
+  installation stall remains unexplained. Public activation of the Live MVP
+  candidate is a separate post-release check using an existing client profile.
 
 ### 2026-11-02 — HENAU-only build
 

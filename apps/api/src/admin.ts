@@ -27,7 +27,7 @@ const resources:Record<Resource,Descriptor>= {
  floors:{table:'floors',fields:{canteenId:'canteen_id',label:'label',sortOrder:'sort_order',enabled:'enabled'},select:'t.id,t.canteen_id AS "canteenId",t.label,t.sort_order AS "sortOrder",t.enabled,t.archived_at AS "archivedAt",t.revision',path:'SELECT ca.id AS campus_id,cn.id AS canteen_id,NULL::uuid AS stall_id FROM floors f JOIN canteens cn ON cn.id=f.canteen_id JOIN campuses ca ON ca.id=cn.campus_id WHERE f.id=$1 AND f.school_id=$2',order:'t.sort_order,t.label,t.id',keys:[{expr:'t.sort_order',type:'integer'},{expr:'t.label',type:'text'}],scope:{campusId:'(SELECT cn.campus_id FROM canteens cn WHERE cn.id=t.canteen_id)',canteenId:'t.canteen_id',stallId:'NULL::uuid'},filters:{campusId:'(SELECT cn.campus_id FROM canteens cn WHERE cn.id=t.canteen_id)',canteenId:'t.canteen_id'},sort:{sortOrder:{expr:'t.sort_order',type:'integer'},label:{expr:'t.label',type:'text'}}},
  stalls:{table:'stalls',fields:{floorId:'floor_id',slug:'slug',name:'name',sortOrder:'sort_order',enabled:'enabled'},select:'t.id,t.floor_id AS "floorId",t.slug,t.name,t.sort_order AS "sortOrder",t.enabled,t.archived_at AS "archivedAt",t.revision',path:'SELECT ca.id AS campus_id,cn.id AS canteen_id,st.id AS stall_id FROM stalls st JOIN floors f ON f.id=st.floor_id JOIN canteens cn ON cn.id=f.canteen_id JOIN campuses ca ON ca.id=cn.campus_id WHERE st.id=$1 AND st.school_id=$2',order:'t.sort_order,t.name,t.id',keys:[{expr:'t.sort_order',type:'integer'},{expr:'t.name',type:'text'}],scope:{campusId:'(SELECT cn.campus_id FROM floors f JOIN canteens cn ON cn.id=f.canteen_id WHERE f.id=t.floor_id)',canteenId:'(SELECT f.canteen_id FROM floors f WHERE f.id=t.floor_id)',stallId:'t.id'},filters:{campusId:'(SELECT cn.campus_id FROM floors f JOIN canteens cn ON cn.id=f.canteen_id WHERE f.id=t.floor_id)',canteenId:'(SELECT f.canteen_id FROM floors f WHERE f.id=t.floor_id)',floorId:'t.floor_id'},sort:{sortOrder:{expr:'t.sort_order',type:'integer'},name:{expr:'t.name',type:'text'}}},
  dishes:{table:'dishes',fields:{name:'name',canonicalKey:'canonical_key',enabled:'enabled'},select:'t.id,t.name,t.canonical_key AS "canonicalKey",t.enabled,t.archived_at AS "archivedAt",t.revision',path:'SELECT NULL::uuid AS campus_id,NULL::uuid AS canteen_id,NULL::uuid AS stall_id FROM dishes WHERE id=$1 AND school_id=$2',order:'t.name,t.id',keys:[{expr:'t.name',type:'text'}],scope:{campusId:'NULL::uuid',canteenId:'NULL::uuid',stallId:'NULL::uuid'},filters:{},sort:{name:{expr:'t.name',type:'text'}}},
- offerings:{table:'offerings',from:'offerings t JOIN dishes d ON d.id=t.dish_id AND d.school_id=t.school_id JOIN stalls st ON st.id=t.stall_id AND st.school_id=t.school_id JOIN floors f ON f.id=st.floor_id AND f.school_id=st.school_id JOIN canteens cn ON cn.id=f.canteen_id AND cn.school_id=f.school_id JOIN campuses ca ON ca.id=cn.campus_id AND ca.school_id=cn.school_id LEFT JOIN LATERAL(SELECT amount FROM price_history WHERE offering_id=t.id AND valid_from<=clock_timestamp() AND (valid_until IS NULL OR valid_until>clock_timestamp()) ORDER BY valid_from DESC LIMIT 1) p ON true',fields:{dishId:'dish_id',stallId:'stall_id',pricingMode:'pricing_mode',enabled:'enabled'},select:'t.id,t.dish_id AS "dishId",t.stall_id AS "stallId",t.pricing_mode AS "pricingMode",t.enabled,t.archived_at AS "archivedAt",t.revision,d.name AS "dishName",st.name AS "stallName",cn.name AS "canteenName",ca.id AS "campusId",p.amount::text AS "currentPrice"',path:'SELECT ca.id AS campus_id,cn.id AS canteen_id,st.id AS stall_id FROM offerings o JOIN stalls st ON st.id=o.stall_id JOIN floors f ON f.id=st.floor_id JOIN canteens cn ON cn.id=f.canteen_id JOIN campuses ca ON ca.id=cn.campus_id WHERE o.id=$1 AND o.school_id=$2',order:'t.id',keys:[],scope:{campusId:'(SELECT cn.campus_id FROM stalls st JOIN floors f ON f.id=st.floor_id JOIN canteens cn ON cn.id=f.canteen_id WHERE st.id=t.stall_id)',canteenId:'(SELECT f.canteen_id FROM stalls st JOIN floors f ON f.id=st.floor_id WHERE st.id=t.stall_id)',stallId:'t.stall_id'},filters:{campusId:'(SELECT cn.campus_id FROM stalls st JOIN floors f ON f.id=st.floor_id JOIN canteens cn ON cn.id=f.canteen_id WHERE st.id=t.stall_id)',canteenId:'(SELECT f.canteen_id FROM stalls st JOIN floors f ON f.id=st.floor_id WHERE st.id=t.stall_id)',floorId:'(SELECT f.id FROM stalls st JOIN floors f ON f.id=st.floor_id WHERE st.id=t.stall_id)',stallId:'t.stall_id',dishId:'t.dish_id'},sort:{dishName:{expr:'d.name',type:'text'},stallName:{expr:'st.name',type:'text'},price:{expr:"COALESCE(p.amount,'NaN'::numeric)",type:'numeric'}}},
+ offerings:{table:'offerings',from:'offerings t JOIN dishes d ON d.id=t.dish_id AND d.school_id=t.school_id JOIN stalls st ON st.id=t.stall_id AND st.school_id=t.school_id JOIN floors f ON f.id=st.floor_id AND f.school_id=st.school_id JOIN canteens cn ON cn.id=f.canteen_id AND cn.school_id=f.school_id JOIN campuses ca ON ca.id=cn.campus_id AND ca.school_id=cn.school_id LEFT JOIN LATERAL(SELECT amount FROM price_history WHERE offering_id=t.id AND t.pricing_mode=\'fixed\' AND valid_from<=clock_timestamp() AND (valid_until IS NULL OR valid_until>clock_timestamp()) ORDER BY valid_from DESC LIMIT 1) p ON true',fields:{dishId:'dish_id',stallId:'stall_id',pricingMode:'pricing_mode',pricingNote:'pricing_note',enabled:'enabled'},select:'t.id,t.dish_id AS "dishId",t.stall_id AS "stallId",t.pricing_mode AS "pricingMode",t.pricing_note AS "pricingNote",t.enabled,t.archived_at AS "archivedAt",t.revision,d.name AS "dishName",st.name AS "stallName",cn.name AS "canteenName",ca.id AS "campusId",p.amount::text AS "currentPrice"',path:'SELECT ca.id AS campus_id,cn.id AS canteen_id,st.id AS stall_id FROM offerings o JOIN stalls st ON st.id=o.stall_id JOIN floors f ON f.id=st.floor_id JOIN canteens cn ON cn.id=f.canteen_id JOIN campuses ca ON ca.id=cn.campus_id WHERE o.id=$1 AND o.school_id=$2',order:'t.id',keys:[],scope:{campusId:'(SELECT cn.campus_id FROM stalls st JOIN floors f ON f.id=st.floor_id JOIN canteens cn ON cn.id=f.canteen_id WHERE st.id=t.stall_id)',canteenId:'(SELECT f.canteen_id FROM stalls st JOIN floors f ON f.id=st.floor_id WHERE st.id=t.stall_id)',stallId:'t.stall_id'},filters:{campusId:'(SELECT cn.campus_id FROM stalls st JOIN floors f ON f.id=st.floor_id JOIN canteens cn ON cn.id=f.canteen_id WHERE st.id=t.stall_id)',canteenId:'(SELECT f.canteen_id FROM stalls st JOIN floors f ON f.id=st.floor_id WHERE st.id=t.stall_id)',floorId:'(SELECT f.id FROM stalls st JOIN floors f ON f.id=st.floor_id WHERE st.id=t.stall_id)',stallId:'t.stall_id',dishId:'t.dish_id'},sort:{dishName:{expr:'d.name',type:'text'},stallName:{expr:'st.name',type:'text'},price:{expr:"COALESCE(p.amount,'NaN'::numeric)",type:'numeric'}}},
 };
 const fromClause=(descriptor:Descriptor)=>descriptor.from??`${descriptor.table} t`;
 function resourceOf(value:unknown):Resource|null{return typeof value==='string'&&Object.hasOwn(resources,value)?value as Resource:null;}
@@ -90,6 +90,10 @@ function input(resource:Resource,body:any,partial:boolean){
   }
   if(key==='enabled'&&typeof value!=='boolean')throw failure(422,'invalid_body','enabled 必须是布尔值');
   if(key==='pricingMode'&&value!=='fixed'&&value!=='variable')throw failure(422,'invalid_body','pricingMode 必须是 fixed 或 variable');
+  if(key==='pricingNote'){
+   result[column]=(value as string|null)?.trim()??null;
+   continue;
+  }
   if(key==='sortOrder'&&(!Number.isInteger(value)||Math.abs(value as number)>1000000))throw failure(422,'invalid_body','sortOrder 必须是整数');
   const idField=['campusId','canteenId','floorId','stallId','dishId'].includes(key);
   if(idField&&(typeof value!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)))throw failure(422,'invalid_body',`${key} 必须是 UUID`);
@@ -98,19 +102,31 @@ function input(resource:Resource,body:any,partial:boolean){
   if(typeof value==='string'&&value.length>(key==='overview'?500:200))throw failure(422,'invalid_body',`${key} 过长`);
   result[column]=value;
  }
- if(!partial){for(const key of Object.keys(spec)){if(!['sortOrder','enabled','canonicalKey','pricingMode','address','overview','colleges','majors','guidance'].includes(key)&&result[spec[key]]===undefined)throw failure(422,'invalid_body',`缺少必填字段：${key}`);}}
+ if(!partial){for(const key of Object.keys(spec)){if(!['sortOrder','enabled','canonicalKey','pricingMode','pricingNote','address','overview','colleges','majors','guidance'].includes(key)&&result[spec[key]]===undefined)throw failure(422,'invalid_body',`缺少必填字段：${key}`);}}
  if(!Object.keys(result).length)throw failure(422,'invalid_body','未提供任何字段');
  return result;
 }
 async function prepareCatalogEdit(client:Database,user:Principal,resource:Resource,id:string){
  const path=await pathFor(client,resource,id,user.schoolId);if(!path)throw failure(404,'not_found','未找到该目录资源');
  if(!await allowed(client,user,'catalog.edit',path))throw failure(403,'forbidden','没有该目录范围的权限');
- const current=await client.query(`SELECT revision${resource==='offerings'?',pricing_mode':''} FROM ${resources[resource].table} WHERE id=$1 AND school_id=$2 FOR UPDATE`,[id,user.schoolId]);
+ const current=await client.query(`SELECT revision${resource==='offerings'?',pricing_mode,pricing_note':''} FROM ${resources[resource].table} WHERE id=$1 AND school_id=$2 FOR UPDATE`,[id,user.schoolId]);
  if(!current.rowCount)throw failure(404,'not_found','未找到该目录资源');
- return {path,current:current.rows[0] as {revision:number;pricing_mode?:string}};
+ return {path,current:current.rows[0] as {revision:number;pricing_mode?:string;pricing_note?:string|null}};
 }
-async function applyCatalogEdit(client:pg.PoolClient,user:Principal,request:any,resource:Resource,id:string,body:any,prepared:{path:Path;current:{revision:number;pricing_mode?:string}}){
+function validatePricingNote(mode: unknown, note: unknown) {
+ if(mode!=='variable'&&note!=null)throw failure(422,'invalid_body','仅现场定价可填写计价说明');
+}
+type PreparedCatalogEdit = Awaited<ReturnType<typeof prepareCatalogEdit>>;
+async function applyCatalogEdit(client:pg.PoolClient,user:Principal,request:any,resource:Resource,id:string,body:any,prepared:PreparedCatalogEdit){
  const values=input(resource,body,true);
+ const changedFields=Object.keys(body);
+ if(resource==='offerings'){
+  validatePricingNote(values.pricing_mode??prepared.current.pricing_mode,values.pricing_note);
+  if(values.pricing_mode==='fixed'&&prepared.current.pricing_note!=null){
+   values.pricing_note=null;
+   if(!Object.hasOwn(body,'pricingNote'))changedFields.push('pricingNote');
+  }
+ }
  if(resource==='offerings'&&prepared.current.pricing_mode==='fixed'&&values.pricing_mode==='variable'){
   const { rows: [{ at }] } = await client.query('SELECT clock_timestamp()::text AS at');
   const future = await client.query('SELECT 1 FROM price_history WHERE offering_id=$1 AND valid_from>=$2 LIMIT 1',[id,at]);
@@ -122,7 +138,7 @@ async function applyCatalogEdit(client:pg.PoolClient,user:Principal,request:any,
  params.push(id,user.schoolId,Number(prepared.current.revision));
  const result=await client.query(`UPDATE ${resources[resource].table} SET ${sets.join(',')} WHERE id=$${params.length-2} AND school_id=$${params.length-1} AND revision=$${params.length} RETURNING id`,[...params]);
  if(!result.rowCount)throw failure(412,'revision_mismatch','目录版本已变化，请刷新后重试');
- await recordAdminAudit(client,{schoolId:user.schoolId,actorUserId:user.id,action:auditAction(body),resourceType:auditResource(resource),resourceId:id,campusId:prepared.path.campusId,canteenId:prepared.path.canteenId,stallId:prepared.path.stallId,requestId:request.id,metadata:{label:auditLabel(resource,body),changedFields:Object.keys(body)}});
+ await recordAdminAudit(client,{schoolId:user.schoolId,actorUserId:user.id,action:auditAction(body),resourceType:auditResource(resource),resourceId:id,campusId:prepared.path.campusId,canteenId:prepared.path.canteenId,stallId:prepared.path.stallId,requestId:request.id,metadata:{label:auditLabel(resource,body),changedFields}});
  return selectCatalogRow(client,resource,id,user.schoolId);
 }
 async function bumpCatalogRevision(client:pg.PoolClient,schoolId:string){await client.query('UPDATE schools SET catalog_revision=catalog_revision+1 WHERE id=$1',[schoolId]);}
@@ -136,15 +152,17 @@ export function registerAdminRoutes(app:FastifyInstance,db:()=>pg.Pool,user:(req
    const path=await pathFor(client,'stalls',request.params.stallId,principal.schoolId);if(!path)throw failure(404,'not_found','未找到该窗口');if(!await allowed(client,principal,'catalog.edit',path))throw failure(403,'forbidden','没有该目录范围的权限');
    const input=request.body as AdminMenuItemCreate;
    if(input.pricingMode==='variable'&&input.price!==undefined)throw failure(422,'invalid_body','现场定价不接受固定价格');
+   const pricingNote=input.pricingNote?.trim()??null;
+   validatePricingNote(input.pricingMode,pricingNote);
    const dish=await client.query('INSERT INTO dishes(school_id,name,canonical_key) VALUES($1,$2,$3) ON CONFLICT(school_id,canonical_key) DO NOTHING RETURNING id,name,revision,enabled,archived_at',[principal.schoolId,input.dishName,input.dishKey]);
    const existingDish=dish.rowCount?dish.rows[0]: (await client.query('SELECT id,name,revision,enabled,archived_at FROM dishes WHERE school_id=$1 AND canonical_key=$2 FOR SHARE',[principal.schoolId,input.dishKey])).rows[0];
    if(!existingDish||existingDish.name!==input.dishName)throw failure(409,'dish_key_conflict','菜品键已对应其他名称');
    if(!existingDish.enabled||existingDish.archived_at)throw failure(409,'dish_inactive','对应菜品已停用或归档，请先在目录中恢复');
-   const inserted=await client.query('INSERT INTO offerings(school_id,dish_id,stall_id,pricing_mode,enabled) VALUES($1,$2,$3,$4,$5) ON CONFLICT(school_id,dish_id,stall_id) DO NOTHING RETURNING id,revision',[principal.schoolId,existingDish.id,request.params.stallId,input.pricingMode,input.enabled??true]);
+   const inserted=await client.query('INSERT INTO offerings(school_id,dish_id,stall_id,pricing_mode,pricing_note,enabled) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(school_id,dish_id,stall_id) DO NOTHING RETURNING id,revision',[principal.schoolId,existingDish.id,request.params.stallId,input.pricingMode,pricingNote,input.enabled??true]);
    if(!inserted.rowCount)throw failure(409,'offering_exists','该窗口已存在此菜品');
    const offering=inserted.rows[0];if(input.pricingMode==='fixed'&&input.price!==undefined)await client.query("INSERT INTO price_history(offering_id,amount,currency,valid_from) VALUES($1,$2,'CNY',clock_timestamp())",[offering.id,input.price]);
    await bumpCatalogRevision(client,principal.schoolId);
-   await recordAdminAudit(client,{schoolId:principal.schoolId,actorUserId:principal.id,action:'create',resourceType:'offering',resourceId:offering.id,...path,requestId:request.id,metadata:{label:input.dishName,dishKey:input.dishKey,pricingMode:input.pricingMode,priceAdded:input.price!==undefined}});
+   await recordAdminAudit(client,{schoolId:principal.schoolId,actorUserId:principal.id,action:'create',resourceType:'offering',resourceId:offering.id,...path,requestId:request.id,metadata:{label:input.dishName,dishKey:input.dishKey,pricingMode:input.pricingMode,pricingNote,priceAdded:input.price!==undefined}});
    return {dishId:existingDish.id,offeringId:offering.id,pricingMode:input.pricingMode,revision:offering.revision};
   });
   reply.header('ETag',`"${created.revision}"`);return reply.code(201).send(created);
@@ -211,6 +229,7 @@ export function registerAdminRoutes(app:FastifyInstance,db:()=>pg.Pool,user:(req
     const values=input(resource,request.body,false);const path=await creationPath(client,resource,request.body,principal.schoolId);
     if(!path)throw failure(404,'parent_not_found','未找到目录父级');
     if(!await allowed(client,principal,'catalog.edit',path))throw failure(403,'forbidden','没有该目录范围的权限');
+    if(resource==='offerings')validatePricingNote(values.pricing_mode,values.pricing_note);
     const keys=Object.keys(values);const cols=keys;const params=keys.filter(k=>values[k]!==NOW_EXPRESSION).map(k=>values[k]);
     const sqlValues=keys.map((k,i)=>values[k]===NOW_EXPRESSION?'now()':`$${keys.slice(0,i).filter(previous=>values[previous]!==NOW_EXPRESSION).length+1}`);
     const inserted=await client.query(`INSERT INTO ${resources[resource].table}(school_id,${cols.join(',')}) VALUES($${params.length+1},${sqlValues.join(',')}) RETURNING id`,[...params,principal.schoolId]);
@@ -244,7 +263,7 @@ export function registerAdminRoutes(app:FastifyInstance,db:()=>pg.Pool,user:(req
   if(new Set(body.items.map(item=>item.id)).size!==body.items.length)throw failure(422,'invalid_body','目录条目不能重复');
   try{
    const result=await withTx(db(),async(client)=>{
-    const preparedById=new Map<string,{path:Path;current:{revision:number;pricing_mode?:string}}>();const stale=new Set<string>();
+    const preparedById=new Map<string,PreparedCatalogEdit>();const stale=new Set<string>();
     for(const item of [...body.items].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)){
      const edit=await prepareCatalogEdit(client,principal,resource,item.id);
      if(Number(edit.current.revision)!==item.revision)stale.add(item.id);

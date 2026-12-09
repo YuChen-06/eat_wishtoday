@@ -148,6 +148,13 @@
       "when": 1793526579773,
       "tag": "0020_announcement_archive",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796825848672,
+      "tag": "0021_offering_pricing_note",
+      "breakpoints": true
     }
   ]
 }

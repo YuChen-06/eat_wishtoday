@@ -29,7 +29,6 @@ export function App() {
   const [manualOffering, setManualOffering] = useState<OfferingSnapshot | null>(null);
   const [canteenId, setCanteenId] = useState('');
   const [search, setSearch] = useState('');
-  const [availableOnly, setAvailableOnly] = useState(false);
   const [now, setNow] = useState(() => new Date());
 
   const { bootstrap, preferences, loading, error, storageError, updatePreferences, reload, resetPreferences } = useStartup();
@@ -60,7 +59,7 @@ export function App() {
   }, [routeCanteenId, catalog.catalogSource, catalog.offerings, navigate, pathname, hash]);
 
   const canteens = [...new Map(currentOfferings.map(offering => [offering.canteenId, offering.canteenName])).entries()];
-  const displayed = currentOfferings.filter(offering => (!availableOnly || offering.availability === 'available') && (!canteenId || offering.canteenId === canteenId) && `${offering.dishName} ${offering.stallName}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const displayed = currentOfferings.filter(offering => (!canteenId || offering.canteenId === canteenId) && `${offering.dishName} ${offering.stallName}`.toLowerCase().includes(search.trim().toLowerCase()));
   const catalogState = { catalogLoading: catalog.catalogLoading, catalogError: catalog.catalogError, catalogCount: currentOfferings.length };
 
   function draw() { const at = new Date(); setActionError(null); setNow(at); decision.draw(at); }
@@ -85,7 +84,7 @@ export function App() {
           <DecideScreen {...catalogState} canteens={canteens} canteenId={decision.decideCanteenId} onCanteenChange={decision.setDecideCanteenId} candidateCount={decision.candidatesCount} saving={decision.saving} acceptance={decision.acceptance} hasExclusions={hasExclusions} onDraw={draw} onRecordMeal={() => void decision.recordMeal()}/>
           {preferences && <DailyExclusions offerings={currentOfferings} preferences={preferences} timezone={timezone} onChange={updatePreferences}/>}
         </>}/>
-        <Route path="/explore" element={<ExploreScreen {...catalogState} campus={bootstrap.campuses.find(campus => campus.id === campusId)} canteens={canteens} canteenId={canteenId} onCanteenChange={setCanteenId} search={search} onSearchChange={setSearch} availableOnly={availableOnly} onAvailableOnlyChange={setAvailableOnly} offerings={displayed} onBrowseAll={() => { setCanteenId(''); setSearch(''); setAvailableOnly(false); }} onChooseFromCanteen={() => navigate(exploreDecisionPath(canteenId))}/>}/>
+        <Route path="/explore" element={<ExploreScreen {...catalogState} campus={bootstrap.campuses.find(campus => campus.id === campusId)} canteens={canteens} canteenId={canteenId} onCanteenChange={setCanteenId} search={search} onSearchChange={setSearch} offerings={displayed} onBrowseAll={() => { setCanteenId(''); setSearch(''); }} onChooseFromCanteen={() => navigate(exploreDecisionPath(canteenId))}/>}/>
         <Route path="/history" element={<HistoryScreen history={history.history} schoolId={bootstrap.school.id} campuses={bootstrap.campuses} campusId={campusId} timezone={timezone} loading={history.historyLoading} readError={history.historyError} onRetry={history.retryHistory} onSave={history.saveManualMeal} onDelete={history.deleteMeal}/>}/>
         <Route path="/offerings/:offeringId" element={<OfferingDetailRoute timezone={timezone} now={now} onRecord={setManualOffering}/>}/>
         <Route path="*" element={<section className="empty-state"><h1>页面不存在</h1><Link to="/" className="primary-button">回到首页</Link></section>}/>
@@ -99,7 +98,7 @@ function OfferingDetailRoute({ timezone, now, onRecord }: { timezone: string; no
   const { offeringId = '' } = useParams();
   const state = useLocation().state as { snapshot?: OfferingSnapshot; history?: boolean } | null;
   const fallback = state?.snapshot?.id === offeringId ? state.snapshot : undefined;
-  return <OfferingDetailPage key={offeringId} timezone={timezone} now={now} offeringId={offeringId} fallback={fallback} fromHistory={Boolean(state?.history && fallback)} onRecord={onRecord}/>;
+  return <OfferingDetailPage key={offeringId} offeringId={offeringId} fallback={fallback} fromHistory={Boolean(state?.history && fallback)} timezone={timezone} now={now} onRecord={onRecord}/>;
 }
 
 function CampusAnnouncement({ campusId }: { campusId: string }) {

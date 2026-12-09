@@ -47,11 +47,14 @@ export function useDecision({ bootstrap, preferences, offerings, now, history, u
       .catch(() => { if (active) onError('无法读取本机的待记录决定。'); });
     return () => { active = false; };
   }, [schoolId, timezone, onError]);
-  function candidateFiltersAt(at: Date) {
+  function candidatesAt(at: Date, evaluated: Offering[]) {
     const exclusions = preferences && currentExclusions(preferences, timezone, at);
-    return { campusId: preferences?.campusId, canteenId: decideCanteenId || undefined, excludedDishIds: exclusions?.excludedDishIds, excludedStallIds: exclusions?.excludedStallIds };
+    return filterCandidates(evaluated, { schoolId, campusId: preferences?.campusId, canteenId: decideCanteenId || undefined, excludedDishIds: exclusions?.excludedDishIds, excludedStallIds: exclusions?.excludedStallIds });
   }
-  const candidates = filterCandidates(offerings, candidateFiltersAt(now));
+  function evaluateAt(offering: Offering, at: Date): Offering {
+    return { ...offering, availability: availabilityAt(offering.schedules ?? [], offering.exceptions ?? [], timezone, at, offering.enabled) };
+  }
+  const candidates = candidatesAt(now, offerings);
 
   useEffect(() => { setSheetOpen(false); setResult(null); cancelReel(); }, [location.pathname]);
   useEffect(() => {
@@ -84,8 +87,8 @@ export function useDecision({ bootstrap, preferences, offerings, now, history, u
   function draw(at: Date) {
     if (reelLocked.current) return;
     const recent = history.history.slice(0, 5).map(meal => meal.offering?.dishId).filter((id): id is string => !!id);
-    const evaluated = offerings.map(offering => ({ ...offering, availability: availabilityAt(offering.schedules ?? [], offering.exceptions ?? [], timezone, at, offering.enabled) }));
-    const eligible = filterCandidates(evaluated, candidateFiltersAt(at));
+    const evaluated = offerings.map(offering => evaluateAt(offering, at));
+    const eligible = candidatesAt(at, evaluated);
     const next = drawCandidate(eligible, { recentDishIds: recent });
     if (!next) { onNotice('当前时段暂无符合条件的可售菜品。'); return; }
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || eligible.length < 2) {
@@ -99,9 +102,13 @@ export function useDecision({ bootstrap, preferences, offerings, now, history, u
     setSheetOpen(true); onNotice(null);
   }
   async function accept() {
-    if (!bootstrap || !result || saving) return;
+    if (!bootstrap || !result || rolling || saving) return;
+    const at = new Date();
+    const latest = offerings.find(offering => offering.id === result.id);
+    const [eligible] = latest ? candidatesAt(at, [evaluateAt(latest, at)]) : [];
+    if (!eligible) { onError('这道菜当前不可选，请再抽一次或查看菜单。'); return; }
     setSaving(true); onError(null);
-    try { const saved = await acceptLocal({ schoolId: bootstrap.school.id, sessionId, offering: result }); setAcceptance(saved); onNotice('已决定，吃过后记得记录这餐。'); }
+    try { const saved = await acceptLocal({ schoolId: bootstrap.school.id, sessionId, offering: eligible }); setResult(eligible); setAcceptance(saved); onNotice('已决定，吃过后记得记录这餐。'); }
     catch { onError('无法保存决定，请检查本机存储后重试。'); }
     finally { setSaving(false); }
   }

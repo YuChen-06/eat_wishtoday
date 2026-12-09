@@ -1,5 +1,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 
+test.use({ serviceWorkers: 'block' });
+
 async function screenshot(page: Page, info: TestInfo, name: string) {
   const path = info.outputPath(`${name}.png`);
   await page.screenshot({ path, fullPage: true, animations: 'disabled' });
@@ -51,17 +53,22 @@ test('a genuine unavailable detail 404 is shown once with an understandable stal
   await expect(page.getByRole('alert').filter({hasText:'这个菜品已下架或暂不可用'})).toBeVisible();expect(requests).toBe(1);
 });
 
-test('Explore filter chips are keyboard toggles and fit narrow mobile widths',async({page})=>{
+test('Explore filters fit narrow mobile widths',async({page})=>{
   await page.setViewportSize({width:320,height:760});await page.goto('/explore');
-  const chip=page.getByRole('button',{name:'当前可选'});await expect(chip).toHaveAttribute('aria-pressed','false');
-  const box=await chip.boundingBox();expect(box!.height).toBeGreaterThanOrEqual(44);
-  await chip.focus();await page.keyboard.press('Space');await expect(chip).toHaveAttribute('aria-pressed','true');
-  await page.keyboard.press('Space');await expect(chip).toHaveAttribute('aria-pressed','false');
+  await expect(page.locator('.offering-card').first()).toBeVisible();
+  expect(await page.locator('.offering-card').count()).toBeGreaterThan(2);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
 
 test('anonymous History can record a manual meal locally without creating a draw', async ({ page }, info) => {
   await page.clock.setFixedTime(new Date());
+  await page.route('**/api/v1/offerings?*', async route => {
+    const response = await route.fetch();
+    const catalog = await response.json();
+    catalog.items = catalog.items.map((item: { dishName: string }) => item.dishName.includes('河南烩面')
+      ? { ...item, pricingMode: 'variable', pricingNote: '¥1.48/50克', price: null } : item);
+    await route.fulfill({ response, json: catalog });
+  });
   const mealPosts:string[]=[];
   page.on('request',request=>{if(request.method()==='POST'&&request.url().includes('/api/v1/meal-logs'))mealPosts.push(request.url());});
   await page.goto('/history');
@@ -69,7 +76,10 @@ test('anonymous History can record a manual meal locally without creating a draw
   await expect(page.getByRole('dialog')).toBeVisible();
   const search=page.getByRole('searchbox',{name:'搜索菜品或窗口'});
   await search.fill('河南烩面');
-  await page.getByRole('button',{name:/河南烩面/}).first().click();
+  const result = page.getByRole('button',{name:/河南烩面/}).first();
+  await expect(result).toContainText('¥1.48/50克');
+  await result.click();
+  await expect(page.getByRole('dialog').getByText('¥1.48/50克')).toBeVisible();
   await screenshot(page,info,'manual-meal-selected');
   await page.getByRole('button',{name:'保存用餐记录'}).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -78,7 +88,69 @@ test('anonymous History can record a manual meal locally without creating a draw
   await screenshot(page,info,'manual-meal-history');
   expect(mealPosts).toEqual([]);
   await page.reload();
-  await expect(page.getByTestId('meal-history-record')).toContainText('河南烩面');
+  const savedMeal = page.getByTestId('meal-history-record');
+  await expect(savedMeal).toContainText('河南烩面');
+  await expect(savedMeal).toContainText('¥1.48/50克');
+  await savedMeal.getByRole('link', { name: /河南烩面/ }).click();
+  await expect(page.locator('.detail-price')).toHaveText('¥1.48/50克');
+});
+
+test('detail shows known closures and keeps manual meal recording', async ({ page }) => {
+  let closed = true;
+  await page.route('**/api/v1/offerings/*', async route => {
+    const response = await route.fetch();
+    const detail = await response.json();
+    const exceptions = closed ? [{ localDate: '2026-10-12', startMinute: 0, endMinute: 1440, kind: 'closed' }] : [];
+    await route.fulfill({ response, json: { ...detail, offering: { ...detail.offering, schedules: [], exceptions } } });
+  });
+  await page.goto('/explore');
+  await page.locator('.offering-card-content').first().click();
+  await expect(page.getByText('当前不在供应时段')).toBeVisible();
+  await page.getByRole('button', { name: '记录这餐' }).click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: '保存用餐记录' })).toBeVisible();
+
+  closed = false;
+  await page.reload();
+  await expect(page.locator('.detail-price')).toBeVisible();
+  await expect(page.locator('.detail-hero .quiet-note')).toHaveCount(0);
+});
+
+test('a 200-character price note wraps in detail, draw and history at 320px', async ({ page }, info) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  const pricing = { pricingMode: 'variable', price: null, pricingNote: 'A'.repeat(200) };
+  await page.route('**/api/v1/offerings?*', async route => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const [offering] = body.items;
+    await route.fulfill({ response, json: { ...body, items: [{ ...offering, ...pricing, schedules: [], exceptions: [] }], nextCursor: null } });
+  });
+  await page.route('**/api/v1/offerings/*', async route => {
+    const response = await route.fetch();
+    const detail = await response.json();
+    await route.fulfill({ response, json: { ...detail, offering: { ...detail.offering, ...pricing } } });
+  });
+
+  await page.goto('/');
+  await page.getByTestId('draw').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.locator('.result-price')).toHaveText(pricing.pricingNote);
+  expect(await dialog.evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(await dialog.evaluate(element => element.clientWidth));
+  await screenshot(page, info, '320-long-price-result');
+  await dialog.getByRole('button', { name: '查看菜品详情' }).click();
+  await expect(page.locator('.detail-price')).toHaveText(pricing.pricingNote);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await screenshot(page, info, '320-long-price-detail');
+
+  await page.goto('/');
+  await page.getByTestId('draw').click();
+  await expect(dialog.locator('.result-price')).toHaveText(pricing.pricingNote);
+  await dialog.getByTestId('accept').click();
+  await dialog.getByTestId('record-meal').click();
+  const history = page.getByTestId('meal-history-record');
+  await expect(history.locator('.price')).toHaveText(pricing.pricingNote);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await history.evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(await history.evaluate(element => element.clientWidth));
+  await screenshot(page, info, '320-long-price-history');
 });
 
 test('desktop Explore shows the expanded synthetic catalog compactly', async ({ page }, info) => {
@@ -86,7 +158,6 @@ test('desktop Explore shows the expanded synthetic catalog compactly', async ({ 
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await page.goto('/explore');
   await expect(page.locator('.offering-card').first()).toBeVisible();
-  await page.getByRole('button', { name: '当前可选' }).click();
   await expect.poll(() => page.locator('.offering-card').count()).toBeGreaterThan(20);
   await screenshot(page, info, 'explore-populated-desktop-dark');
 });

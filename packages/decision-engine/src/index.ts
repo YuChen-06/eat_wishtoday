@@ -1,11 +1,12 @@
 export type Availability = 'available' | 'unavailable' | 'unknown';
 export interface CandidateOffering {
   id: string; dishId: string; stallId: string; campusId: string; canteenId: string;
+  schoolId?: string;
   availability: Availability;
   schedules?: readonly OfferingSchedule[]; exceptions?: readonly AvailabilityException[]; enabled?: boolean;
 }
 export interface CandidateFilters {
-  campusId?: string; canteenId?: string; stallId?: string;
+  schoolId?: string; campusId?: string; canteenId?: string; stallId?: string;
   excludedDishIds?: readonly string[]; excludedStallIds?: readonly string[];
 }
 export interface OfferingSchedule {
@@ -17,7 +18,8 @@ export interface AvailabilityException {
 }
 export function filterCandidates<T extends CandidateOffering>(items: readonly T[], filters: CandidateFilters = {}): T[] {
   const dishes = new Set(filters.excludedDishIds); const stalls = new Set(filters.excludedStallIds);
-  return items.filter(item => item.enabled !== false && item.availability === 'available'
+  return items.filter(item => item.enabled !== false && (item.availability === 'available' || item.availability === 'unknown')
+    && (!filters.schoolId || item.schoolId === filters.schoolId)
     && (!filters.campusId || item.campusId === filters.campusId)
     && (!filters.canteenId || item.canteenId === filters.canteenId)
     && (!filters.stallId || item.stallId === filters.stallId)

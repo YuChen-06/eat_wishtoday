@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { requestJson } from '../api-client';
+import { formatOfferingPrice } from '../display-semantics';
 import { SelectField } from '../ui/SelectField';
 
-type Offering = { id: string; revision: number; dishName: string; stallName: string; pricingMode?: 'fixed'|'variable' };
+type Offering = { id: string; revision: number; dishName: string; stallName: string; pricingMode?: 'fixed'|'variable'; pricingNote?: string|null };
 type Page<T> = { items: T[]; nextCursor: string | null };
 type Price = { id: string; amount: string; currency: string; validFrom: string; validUntil: string | null };
 type Schedule = { id: string; weekday: number; startMinute: number; endMinute: number; overnight: boolean; effectiveFrom: string | null; effectiveUntil: string | null };
@@ -70,7 +71,7 @@ export function OfferingDetails({ offering }: { offering: Offering }) {
   return <section className="admin-offering-details" aria-label="价格与营业时间">
     {error && <p className="error-banner" role="alert">{error}</p>}
     <div className="admin-detail-grid">
-      <article><h3>价格历史</h3>{offering.pricingMode==='variable'&&<p className="quiet-note">现场定价</p>}<ul>{prices.items.map(item => <li key={item.id}>{item.amount} {item.currency} · {listDate(item.validFrom)} 至 {listDate(item.validUntil)}</li>)}</ul>{prices.nextCursor && <button className="text-button" disabled={loadingMore} onClick={() => void more('prices', prices, setPrices)}>加载更多价格</button>}
+      <article><h3>价格历史</h3>{offering.pricingMode==='variable'&&<p className="quiet-note">{formatOfferingPrice({ price: null, currency: 'CNY', pricingMode: 'variable', pricingNote: offering.pricingNote })}</p>}<ul>{prices.items.map(item => <li key={item.id}>{item.amount} {item.currency} · {listDate(item.validFrom)} 至 {listDate(item.validUntil)}</li>)}</ul>{prices.nextCursor && <button className="text-button" disabled={loadingMore} onClick={() => void more('prices', prices, setPrices)}>加载更多价格</button>}
         {offering.pricingMode!=='variable'&&<form onSubmit={event => void addPrice(event)}><label>新价格（元）<input type="number" min="0" step="0.01" required value={amount} onChange={event => setAmount(event.target.value)}/></label><label>生效时间（本地时间）<input type="datetime-local" required value={effectiveFrom} onChange={event => setEffectiveFrom(event.target.value)}/></label><button className="secondary-button" disabled={busy}>追加价格</button></form>}
       </article>
       <details className="admin-advanced-schedule"><summary>高级配置 · 供应时段</summary><article><h3>每周营业时间</h3><ul>{schedules.items.map(item => <li key={item.id}>周{['日','一','二','三','四','五','六'][item.weekday]} {clock(item.startMinute)}–{clock(item.endMinute)} · {item.effectiveFrom ?? '默认'} 至 {item.effectiveUntil ?? '持续'}</li>)}</ul>{schedules.nextCursor && <button className="text-button" disabled={loadingMore} onClick={() => void more('schedules', schedules, setSchedules)}>加载更多时段</button>}

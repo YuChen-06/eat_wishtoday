@@ -8,11 +8,11 @@ Catalog and scoped Admin RBAC, daily exclusions, favorites, meal history with co
 
 ## Now
 
-The local MVP candidate centers on anonymous menu browsing, draws from confirmed supply windows, daily exclusions, and device-local meal history. Settings adds appearance and local data controls. Accounts, favorites, sharing, and cloud sync are outside the student MVP. The separate password Admin maintains the catalog. The isolated LAN directory contains 13 offerings at 龙子湖校区 / 学生一食堂 / 3层. Supply hours and current prices still need operating confirmation. See [the November 25, 2026 pilot release record](docs/data/henau-longzihu-canteen1-floor3-reviewed.md#2026-11-25-线上发布).
+The local Live MVP candidate centers on anonymous menu browsing, draws that include offerings with unknown supply hours, daily exclusions, and device-local meal history. Settings holds appearance and local data controls. The separate password Admin maintains the catalog. The reviewed 龙子湖校区 / 学生一食堂 / 3层 batch expands the 13-offering pilot and includes prices from November 24, 2026 menu photos. Publication requires target window IDs and an announcement with the photo date. See the [catalog batch report](docs/data/henau-longzihu-canteen1-floor3-batch-report.md).
 
 ## Open for production
 
-A consistent restore rehearsal from the original PostgreSQL and media volumes, a healthy Tunnel and approved ingress, credential provisioning for the first password Admin, verified supply hours and prices, GitHub review and CI, monitoring, and real-device QA. Public HENAU OAuth remains paused.
+A consistent restore rehearsal from the original PostgreSQL and media volumes, a healthy Tunnel and approved ingress, credential provisioning for the first password Admin, catalog publication, supply-hours verification, GitHub review and CI, monitoring, and real-device QA. Public HENAU OAuth remains paused.
 
 ## Later
 

@@ -4,7 +4,8 @@ import { stringify } from 'csv-stringify/sync';
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { Type } from 'typebox';
-import { ProblemResponses, AdminCatalogImportUploadSchema, AdminCatalogImportSummarySchema, AdminCatalogImportCommitHeadersSchema, AdminCatalogImportCommitResultSchema, AdminCatalogCsvColumns, AdminCatalogCsvFormat } from '@eat/contracts';
+import { Value } from 'typebox/value';
+import { ProblemResponses, AdminCatalogImportUploadSchema, AdminCatalogImportSummarySchema, AdminCatalogImportCommitHeadersSchema, AdminCatalogImportCommitResultSchema, AdminCatalogCsvColumns, AdminCatalogCsvFormat, PricingNoteSchema, type AdminCatalogImportSummary } from '@eat/contracts';
 import { failure, withTx, type Principal } from './commands.js';
 import { recordAdminAudit } from './admin-audit.js';
 import { allowed, grantExists, hasPermission, hasSchoolPermission } from './auth/permissions.js';
@@ -13,9 +14,9 @@ const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_ROWS = 500;
 const CSV_COLUMNS = AdminCatalogCsvColumns;
 const CSV_FORMAT = AdminCatalogCsvFormat;
-type CatalogCsvRecord = Record<typeof CSV_COLUMNS[number], string | number | boolean>;
-type CsvRow = { campusName:string;canteenName:string;floorName:string;stallName:string;stallId: string; dishKey: string; dishName: string; pricingMode:'fixed'|'variable'; enabled: string; price: string; currency: string; csvRow?:number };
-type PreviewRow = { row: number; action: 'create'|'update'|'unchanged'|'error'; campusName:string; canteenName:string; floorName:string; stallName:string; stallId: string; dishKey: string; dishName: string; pricingMode:'fixed'|'variable'; offeringId: string|null; price: string; currency: string; enabled: boolean; errors: {field:string;reason:string}[]; warnings: string[] };
+type CatalogCsvRecord = Record<typeof CSV_COLUMNS[number], string | number>;
+type CsvRow = { campusName:string;canteenName:string;floorName:string;stallName:string;stallId: string; dishKey: string; dishName: string; pricingMode:'fixed'|'variable'; pricingNote?: string; enabled: string; price: string; currency: string; csvRow?:number };
+type PreviewRow = AdminCatalogImportSummary['rows'][number] & { action: 'create'|'update'|'unchanged'|'error'; enabled: boolean };
 type PrincipalResolver = (request: any, reply: any) => Promise<Principal|null>;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -24,11 +25,12 @@ function parseCsv(bytes: Buffer): { digest: string; rows: CsvRow[] } {
   const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   const records = parse(text, { bom: true, columns: true, trim: true, skip_empty_lines: true, max_record_size: 16 * 1024 }) as Record<string,string>[];
   const headers=records.length?Object.keys(records[0]!):[];
-  if (headers.join('\0') !== CSV_COLUMNS.join('\0')) throw Object.assign(new Error('CSV 表头与当前菜单格式不一致'), { statusCode: 422, code: 'import_headers_invalid' });
+  if (headers.join('\0') !== CSV_COLUMNS.join('\0') && headers.join('\0') !== CSV_COLUMNS.slice(0,-1).join('\0')) throw Object.assign(new Error('CSV 表头与当前菜单格式不一致'), { statusCode: 422, code: 'import_headers_invalid' });
   const restore=(value:string|undefined)=>value?.replace(/^'(?=[\s]*[=+\-@])/,'')??'';
   const rows:CsvRow[]=records.map(({schemaVersion,...row},index)=>{
     if(schemaVersion!=='1')throw Object.assign(new Error(`第 ${index+2} 行的 schemaVersion 必须为 1`),{statusCode:422,code:'import_version_mismatch'});
-    return {...row,campusName:restore(row.campusName),canteenName:restore(row.canteenName),floorName:restore(row.floorName),stallName:restore(row.stallName),dishName:restore(row.dishName),pricingMode:row.pricingMode as 'fixed'|'variable',csvRow:index+2} as CsvRow;
+    const enabled = row.pricingNote === undefined && (row.enabled === '1' || row.enabled === '') ? String(row.enabled === '1') : row.enabled;
+    return {...row,campusName:restore(row.campusName),canteenName:restore(row.canteenName),floorName:restore(row.floorName),stallName:restore(row.stallName),dishName:restore(row.dishName),pricingMode:row.pricingMode as 'fixed'|'variable',pricingNote:row.pricingNote?.replace(/^'(?='*\s*[=+\-@])/,'').trim(),enabled,csvRow:index+2} as CsvRow;
   }).filter(row=>row.dishKey!==''||row.dishName!=='');
   if (!rows.length) throw Object.assign(new Error('CSV 至少需要一行菜单数据'), { statusCode: 422, code: 'import_csv_empty' });
   if (rows.length > MAX_ROWS) throw Object.assign(new Error(`CSV 最多包含 ${MAX_ROWS} 行数据`), { statusCode: 413, code: 'import_too_many_rows' });
@@ -42,6 +44,7 @@ function spreadsheetSafe(value: string): string {
 function serializeCsv(rows: CatalogCsvRecord[]): string {
   return stringify([CSV_COLUMNS, ...rows.map(row => CSV_COLUMNS.map(column => {
     const value = row[column];
+    if (column === 'pricingNote' && typeof value === 'string') return value.replace(/^('*)(?=\s*[=+\-@])/, "'$1");
     return typeof value === 'string' ? spreadsheetSafe(value) : value;
   }))]);
 }
@@ -79,7 +82,7 @@ async function plan(db: pg.PoolClient, principal: Principal, file: ReturnType<ty
       SELECT 1 FROM unnest($3::uuid[],$4::uuid[]) AS imported(dish_id,stall_id)
       WHERE imported.dish_id=o.dish_id AND imported.stall_id=o.stall_id
     )`, [principal.schoolId, dishIds, importedOfferings.map(row => dishMap.get(row.dishKey).id), importedOfferings.map(row => row.stallId)])).rows.map((row: any) => row.dish_id)) : new Set();
-  const offerings = dishIds.length && uniqueStalls.length ? (await db.query('SELECT id,dish_id,stall_id,pricing_mode,enabled,archived_at FROM offerings WHERE school_id=$1 AND dish_id=ANY($2::uuid[]) AND stall_id=ANY($3::uuid[])', [principal.schoolId, dishIds, uniqueStalls])).rows : [];
+  const offerings = dishIds.length && uniqueStalls.length ? (await db.query('SELECT id,dish_id,stall_id,pricing_mode,pricing_note,enabled,archived_at FROM offerings WHERE school_id=$1 AND dish_id=ANY($2::uuid[]) AND stall_id=ANY($3::uuid[])', [principal.schoolId, dishIds, uniqueStalls])).rows : [];
   const offeringMap = new Map(offerings.map((row: any) => [`${row.stall_id}:${row.dish_id}`, row]));
   const prices = offerings.length ? (await db.query('SELECT DISTINCT ON(offering_id) offering_id,id,amount,currency FROM price_history WHERE offering_id=ANY($1::uuid[]) AND valid_from<=now() AND (valid_until IS NULL OR valid_until>now()) ORDER BY offering_id,valid_from DESC', [offerings.map((row: any) => row.id)])).rows : [];
   const priceMap = new Map(prices.map((row: any) => [row.offering_id, row]));
@@ -100,6 +103,9 @@ async function plan(db: pg.PoolClient, principal: Principal, file: ReturnType<ty
     if(row.pricingMode!=='fixed'&&row.pricingMode!=='variable')errors.push({field:'pricingMode',reason:'只能填写 fixed 或 variable'});
     if (row.price !== '' && !/^\d{1,10}(\.\d{1,2})?$/.test(row.price)) errors.push({ field: 'price', reason: '价格必须为非负数且最多两位小数' });
     if(row.pricingMode==='variable'&&row.price!=='')errors.push({field:'price',reason:'现场定价不得填写固定价格'});
+    const noteValid = !row.pricingNote || Value.Check(PricingNoteSchema, row.pricingNote);
+    if (!noteValid) errors.push({ field: 'pricingNote', reason: '计价说明须为 1–200 个字符的单行文本' });
+    if (row.pricingNote && row.pricingMode !== 'variable') errors.push({ field: 'pricingNote', reason: '仅现场定价可填写计价说明' });
     if (!/^[A-Z]{3}$/.test(row.currency)) errors.push({ field: 'currency', reason: '必须填写 3 位大写货币代码' });
     const identity = `${row.stallId}:${row.dishKey}`;
     if (identities.has(identity)) errors.push({ field: 'stallId', reason: '同一窗口和菜品键在文件中重复' });
@@ -114,13 +120,16 @@ async function plan(db: pg.PoolClient, principal: Principal, file: ReturnType<ty
     const offering: any = dish && offeringMap.get(`${row.stallId}:${dish.id}`);
     if (offering?.archived_at) errors.push({ field: 'stallId', reason: '对应供应项已归档，需先在目录中恢复' });
     const currentPrice = offering && priceMap.get(offering.id);
+    const pricingNote = row.pricingMode === 'variable' && noteValid
+      ? (row.pricingNote ?? offering?.pricing_note) || null
+      : null;
     const enabled = row.enabled === 'true';
     const priceChanged = row.price !== '' && (!currentPrice || currentPrice.amount !== Number(row.price).toFixed(2) || currentPrice.currency !== row.currency);
     const closesPrice = offering?.pricing_mode === 'fixed' && row.pricingMode === 'variable';
     if ((priceChanged || closesPrice) && offering && futurePrices.has(offering.id)) errors.push({ field: 'price', reason: '该供应项已有未来生效价格，请先调整价格计划' });
-    const unchanged = !!dish && dish.name === row.dishName && !!offering && offering.pricing_mode===row.pricingMode && offering.enabled === enabled && (row.pricingMode==='variable'||row.price === '' || currentPrice?.amount === Number(row.price).toFixed(2) && currentPrice?.currency === row.currency);
+    const unchanged = !!dish && dish.name === row.dishName && !!offering && offering.pricing_mode===row.pricingMode && offering.pricing_note === pricingNote && offering.enabled === enabled && (row.pricingMode==='variable'||row.price === '' || currentPrice?.amount === Number(row.price).toFixed(2) && currentPrice?.currency === row.currency);
     const action = errors.length ? 'error' : !offering ? 'create' : unchanged ? 'unchanged' : 'update';
-    return { row: rowNumber, action, campusName:row.campusName, canteenName:row.canteenName, floorName:row.floorName, stallName:row.stallName, stallId: row.stallId, dishKey: row.dishKey, dishName: row.dishName, pricingMode:row.pricingMode, offeringId: offering?.id ?? null, price: row.price, currency: row.currency, enabled, errors, warnings: enabled && row.pricingMode==='fixed'&&row.price === '' && !currentPrice ? ['固定价格供应项没有当前价格，将由数据质量检查提示'] : [] };
+    return { row: rowNumber, action, campusName:row.campusName, canteenName:row.canteenName, floorName:row.floorName, stallName:row.stallName, stallId: row.stallId, dishKey: row.dishKey, dishName: row.dishName, pricingMode:row.pricingMode, pricingNote, offeringId: offering?.id ?? null, price: row.price, currency: row.currency, enabled, errors, warnings: enabled && row.pricingMode==='fixed'&&row.price === '' && !currentPrice ? ['固定价格供应项没有当前价格，将由数据质量检查提示'] : [] };
   });
   const counts = { create: 0, update: 0, unchanged: 0, warning: 0, error: 0 };
   for (const row of rows) { if (row.action === 'error') counts.error++; else counts[row.action]++; counts.warning += row.warnings.length; }
@@ -160,7 +169,7 @@ export function registerAdminCatalogImportRoutes(app: FastifyInstance, db: () =>
           }
         }
         let created = 0, updated = 0, unchanged = 0;
-        const auditByStall = new Map<string, { resourceId:string; created:number; updated:number; unchanged:number; rows:number }>();
+        const auditByStall = new Map<string, { resourceId:string; created:number; updated:number; unchanged:number; rows:number; pricingNotesChanged:number }>();
         for (const row of [...preview.rows].sort((a, b) => a.dishKey.localeCompare(b.dishKey) || a.stallId.localeCompare(b.stallId))) {
           const oldDish = await client.query('SELECT id,name,revision FROM dishes WHERE school_id=$1 AND canonical_key=$2 FOR UPDATE', [principal.schoolId, row.dishKey]);
           let dishId: string;
@@ -170,22 +179,24 @@ export function registerAdminCatalogImportRoutes(app: FastifyInstance, db: () =>
             dishId = oldDish.rows[0].id;
             if (oldDish.rows[0].name !== row.dishName) await client.query('UPDATE dishes SET name=$2,revision=revision+1 WHERE id=$1', [dishId, row.dishName]);
           }
-          const offering = (await client.query('SELECT id,enabled,pricing_mode FROM offerings WHERE school_id=$1 AND dish_id=$2 AND stall_id=$3 FOR UPDATE', [principal.schoolId, dishId, row.stallId])).rows[0];
-          const offeringId = offering?.id ?? (await client.query('INSERT INTO offerings(school_id,dish_id,stall_id,pricing_mode,enabled) VALUES($1,$2,$3,$4,$5) RETURNING id', [principal.schoolId, dishId, row.stallId, row.pricingMode, row.enabled])).rows[0].id;
+          const offering = (await client.query('SELECT id,enabled,pricing_mode,pricing_note FROM offerings WHERE school_id=$1 AND dish_id=$2 AND stall_id=$3 FOR UPDATE', [principal.schoolId, dishId, row.stallId])).rows[0];
+          const offeringId = offering?.id ?? (await client.query('INSERT INTO offerings(school_id,dish_id,stall_id,pricing_mode,pricing_note,enabled) VALUES($1,$2,$3,$4,$5,$6) RETURNING id', [principal.schoolId, dishId, row.stallId, row.pricingMode, row.pricingNote, row.enabled])).rows[0].id;
           const current = await client.query('SELECT id,amount,currency FROM price_history WHERE offering_id=$1 AND valid_from<=now() AND (valid_until IS NULL OR valid_until>now()) ORDER BY valid_from DESC LIMIT 1 FOR UPDATE', [offeringId]);
           const priceChanged = row.pricingMode==='fixed'&&row.price !== '' && (!current.rowCount || String(current.rows[0].amount) !== Number(row.price).toFixed(2) || current.rows[0].currency !== row.currency);
           const closesPrice = offering?.pricing_mode === 'fixed' && row.pricingMode === 'variable';
           if ((priceChanged || closesPrice) && current.rowCount) await client.query('UPDATE price_history SET valid_until=now() WHERE id=$1', [current.rows[0].id]);
           if (priceChanged) await client.query('INSERT INTO price_history(offering_id,amount,currency,valid_from) VALUES($1,$2,$3,now())', [offeringId, row.price, row.currency]);
-          if (offering && (priceChanged || offering.enabled !== row.enabled || offering.pricing_mode !== row.pricingMode)) {
-            await client.query('UPDATE offerings SET enabled=$2,pricing_mode=$3,revision=revision+1 WHERE id=$1', [offeringId, row.enabled,row.pricingMode]);
+          const noteChanged = (offering?.pricing_note ?? null) !== row.pricingNote;
+          if (offering && (priceChanged || noteChanged || offering.enabled !== row.enabled || offering.pricing_mode !== row.pricingMode)) {
+            await client.query('UPDATE offerings SET enabled=$2,pricing_mode=$3,pricing_note=$4,revision=revision+1 WHERE id=$1', [offeringId, row.enabled,row.pricingMode,row.pricingNote]);
           }
           if (row.action === 'create') created++; else if (row.action === 'unchanged') unchanged++; else updated++;
-          const batch = auditByStall.get(row.stallId) ?? { resourceId: offeringId, created: 0, updated: 0, unchanged: 0, rows: 0 };
+          const batch = auditByStall.get(row.stallId) ?? { resourceId: offeringId, created: 0, updated: 0, unchanged: 0, rows: 0, pricingNotesChanged: 0 };
           if (row.action === 'create') batch.created++;
           else if (row.action === 'unchanged') batch.unchanged++;
           else batch.updated++;
           batch.rows++;
+          if (noteChanged) batch.pricingNotesChanged++;
           auditByStall.set(row.stallId, batch);
         }
         const changes = created + updated;
@@ -224,7 +235,7 @@ export function registerAdminCatalogImportRoutes(app: FastifyInstance, db: () =>
         AND ${grantExists({ user: '$2', school: '$1', permission: 'catalog.read', scope: { campus: 'ca.id', canteen: 'cn.id', stall: 'st.id' } })}
         ORDER BY ca.name,cn.name,f.sort_order,f.label,st.name LIMIT 2001`,[principal.schoolId,principal.id]);
       if(result.rows.length>2000)throw failure(413,'template_too_large','当前模板最多支持 2000 个授权窗口');
-      const rows:CatalogCsvRecord[]=result.rows.map((row:any)=>({schemaVersion:1,campusName:row.campus_name,canteenName:row.canteen_name,floorName:row.floor_name,stallName:row.stall_name,stallId:row.id,dishKey:'',dishName:'',pricingMode:'fixed',price:'',currency:'CNY',enabled:true}));
+      const rows:CatalogCsvRecord[]=result.rows.map((row:any)=>({schemaVersion:1,campusName:row.campus_name,canteenName:row.canteen_name,floorName:row.floor_name,stallName:row.stall_name,stallId:row.id,dishKey:'',dishName:'',pricingMode:'fixed',price:'',currency:'CNY',enabled:'true',pricingNote:''}));
       const csv=serializeCsv(rows);
       reply.header('Content-Type','text/csv; charset=utf-8').header('Content-Disposition','attachment; filename="campus-menu-template.csv"').header('Cache-Control','private, no-store');
       return reply.send(Buffer.from(`\uFEFF${csv}`,'utf8'));
@@ -235,14 +246,14 @@ export function registerAdminCatalogImportRoutes(app: FastifyInstance, db: () =>
     const principal = await user(request, reply); if (!principal) return;
     if(!await hasPermission(db(),principal,'catalog.read'))throw failure(403,'forbidden','需要目录读取权限');
     try {
-      const result = await db().query(`SELECT ca.name AS "campusName",cn.name AS "canteenName",f.label AS "floorName",st.name AS "stallName",st.id AS "stallId",d.canonical_key AS "dishKey",d.name AS "dishName",o.pricing_mode AS "pricingMode",o.enabled::text AS enabled,p.amount::text AS price,p.currency
+      const result = await db().query(`SELECT ca.name AS "campusName",cn.name AS "canteenName",f.label AS "floorName",st.name AS "stallName",st.id AS "stallId",d.canonical_key AS "dishKey",d.name AS "dishName",o.pricing_mode AS "pricingMode",o.pricing_note AS "pricingNote",o.enabled::text AS enabled,p.amount::text AS price,p.currency
         FROM offerings o JOIN dishes d ON d.id=o.dish_id AND d.school_id=o.school_id JOIN stalls st ON st.id=o.stall_id AND st.school_id=o.school_id
         JOIN floors f ON f.id=st.floor_id AND f.school_id=st.school_id JOIN canteens cn ON cn.id=f.canteen_id AND cn.school_id=f.school_id JOIN campuses ca ON ca.id=cn.campus_id AND ca.school_id=cn.school_id
         LEFT JOIN LATERAL(SELECT amount,currency FROM price_history WHERE offering_id=o.id AND valid_from<=now() AND (valid_until IS NULL OR valid_until>now()) ORDER BY valid_from DESC LIMIT 1) p ON true
         WHERE o.school_id=$1 AND o.archived_at IS NULL AND d.archived_at IS NULL AND d.enabled AND st.archived_at IS NULL AND st.enabled AND f.archived_at IS NULL AND f.enabled AND cn.archived_at IS NULL AND cn.enabled AND ca.archived_at IS NULL AND ca.enabled AND d.canonical_key IS NOT NULL AND ${grantExists({ user: '$2', school: '$1', permission: 'catalog.read', scope: { campus: 'ca.id', canteen: 'cn.id', stall: 'st.id' } })}
         ORDER BY st.id,d.canonical_key LIMIT 2001`, [principal.schoolId, principal.id]);
       if (result.rows.length > 2000) throw failure(413, 'export_too_large', '当前 CSV 导出最多支持 2000 个供应项');
-      const rows:CatalogCsvRecord[] = result.rows.map((row: any) => ({schemaVersion:1,campusName:row.campusName,canteenName:row.canteenName,floorName:row.floorName,stallName:row.stallName,stallId:row.stallId,dishKey:row.dishKey,dishName:row.dishName,pricingMode:row.pricingMode,price:row.pricingMode==='fixed'?row.price??'':'',currency:row.currency??'CNY',enabled:row.enabled==='true'}));
+      const rows:CatalogCsvRecord[] = result.rows.map((row: any) => ({schemaVersion:1,campusName:row.campusName,canteenName:row.canteenName,floorName:row.floorName,stallName:row.stallName,stallId:row.stallId,dishKey:row.dishKey,dishName:row.dishName,pricingMode:row.pricingMode,price:row.pricingMode==='fixed'?row.price??'':'',currency:row.currency??'CNY',enabled:row.enabled,pricingNote:row.pricingNote??''}));
       const csv = serializeCsv(rows);
       reply.header('Content-Type', 'text/csv; charset=utf-8').header('Content-Disposition', 'attachment; filename="catalog.csv"').header('Cache-Control', 'private, no-store');
       return reply.send(Buffer.from(`\uFEFF${csv}`, 'utf8'));

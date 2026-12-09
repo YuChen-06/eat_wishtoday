@@ -1737,11 +1737,11 @@
           "content": {
             "multipart/form-data": {
               "schema": {
-                "description": "Required multipart file part named file. Current headers: schemaVersion,campusName,canteenName,floorName,stallName,stallId,dishKey,dishName,pricingMode,price,currency,enabled; schemaVersion must be 1."
+                "description": "Required multipart file part named file. Current headers: schemaVersion,campusName,canteenName,floorName,stallName,stallId,dishKey,dishName,pricingMode,price,currency,enabled,pricingNote; schemaVersion must be 1. Omit the final pricingNote column to preserve existing variable-pricing notes. An empty cell clears the note. Only variable rows may include a note and their price cell must be empty."
               }
             }
           },
-          "description": "Required multipart file part named file. Current headers: schemaVersion,campusName,canteenName,floorName,stallName,stallId,dishKey,dishName,pricingMode,price,currency,enabled; schemaVersion must be 1.",
+          "description": "Required multipart file part named file. Current headers: schemaVersion,campusName,canteenName,floorName,stallName,stallId,dishKey,dishName,pricingMode,price,currency,enabled,pricingNote; schemaVersion must be 1. Omit the final pricingNote column to preserve existing variable-pricing notes. An empty cell clears the note. Only variable rows may include a note and their price cell must be empty.",
           "required": true
         },
         "responses": {
@@ -1881,7 +1881,7 @@
     },
     "/api/v1/admin/catalog-import/export": {
       "get": {
-        "description": "Export the current school- and grant-scoped menu CSV. Current headers: schemaVersion,campusName,canteenName,floorName,stallName,stallId,dishKey,dishName,pricingMode,price,currency,enabled; schemaVersion must be 1.",
+        "description": "Export the current school- and grant-scoped menu CSV. Current headers: schemaVersion,campusName,canteenName,floorName,stallName,stallId,dishKey,dishName,pricingMode,price,currency,enabled,pricingNote; schemaVersion must be 1. Omit the final pricingNote column to preserve existing variable-pricing notes. An empty cell clears the note. Only variable rows may include a note and their price cell must be empty.",
         "operationId": "GETApiV1AdminCatalogImportExport",
         "responses": {
           "200": {
@@ -1970,17 +1970,17 @@
     },
     "/api/v1/admin/catalog-import/preview": {
       "post": {
-        "description": "Upload the current menu CSV as multipart field file; max 2 MiB, 500 rows, 16 KiB per record. Current headers: schemaVersion,campusName,canteenName,floorName,stallName,stallId,dishKey,dishName,pricingMode,price,currency,enabled; schemaVersion must be 1.",
+        "description": "Upload the current menu CSV as multipart field file; max 2 MiB, 500 rows, 16 KiB per record. Current headers: schemaVersion,campusName,canteenName,floorName,stallName,stallId,dishKey,dishName,pricingMode,price,currency,enabled,pricingNote; schemaVersion must be 1. Omit the final pricingNote column to preserve existing variable-pricing notes. An empty cell clears the note. Only variable rows may include a note and their price cell must be empty.",
         "operationId": "POSTApiV1AdminCatalogImportPreview",
         "requestBody": {
           "content": {
             "multipart/form-data": {
               "schema": {
-                "description": "Required multipart file part named file. Current headers: schemaVersion,campusName,canteenName,floorName,stallName,stallId,dishKey,dishName,pricingMode,price,currency,enabled; schemaVersion must be 1."
+                "description": "Required multipart file part named file. Current headers: schemaVersion,campusName,canteenName,floorName,stallName,stallId,dishKey,dishName,pricingMode,price,currency,enabled,pricingNote; schemaVersion must be 1. Omit the final pricingNote column to preserve existing variable-pricing notes. An empty cell clears the note. Only variable rows may include a note and their price cell must be empty."
               }
             }
           },
-          "description": "Required multipart file part named file. Current headers: schemaVersion,campusName,canteenName,floorName,stallName,stallId,dishKey,dishName,pricingMode,price,currency,enabled; schemaVersion must be 1.",
+          "description": "Required multipart file part named file. Current headers: schemaVersion,campusName,canteenName,floorName,stallName,stallId,dishKey,dishName,pricingMode,price,currency,enabled,pricingNote; schemaVersion must be 1. Omit the final pricingNote column to preserve existing variable-pricing notes. An empty cell clears the note. Only variable rows may include a note and their price cell must be empty.",
           "required": true
         },
         "responses": {
@@ -2081,6 +2081,20 @@
                           "pricingMode": {
                             "type": "string"
                           },
+                          "pricingNote": {
+                            "anyOf": [
+                              {
+                                "description": "Variable-pricing display text, for example ¥1.48/50克. The whole-meal price is null.",
+                                "maxLength": 200,
+                                "minLength": 1,
+                                "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]+$",
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "row": {
                             "type": "integer"
                           },
@@ -2108,6 +2122,7 @@
                           "dishKey",
                           "dishName",
                           "pricingMode",
+                          "pricingNote",
                           "offeringId",
                           "price",
                           "currency",
@@ -2237,7 +2252,7 @@
     },
     "/api/v1/admin/catalog-import/template": {
       "get": {
-        "description": "Download the current school- and grant-scoped menu CSV template. Current headers: schemaVersion,campusName,canteenName,floorName,stallName,stallId,dishKey,dishName,pricingMode,price,currency,enabled; schemaVersion must be 1.",
+        "description": "Download the current school- and grant-scoped menu CSV template. Current headers: schemaVersion,campusName,canteenName,floorName,stallName,stallId,dishKey,dishName,pricingMode,price,currency,enabled,pricingNote; schemaVersion must be 1. Omit the final pricingNote column to preserve existing variable-pricing notes. An empty cell clears the note. Only variable rows may include a note and their price cell must be empty.",
         "operationId": "GETApiV1AdminCatalogImportTemplate",
         "responses": {
           "200": {
@@ -2819,6 +2834,20 @@
                                   }
                                 ]
                               },
+                              "pricingNote": {
+                                "anyOf": [
+                                  {
+                                    "description": "Variable-pricing display text, for example ¥1.48/50克. The whole-meal price is null.",
+                                    "maxLength": 200,
+                                    "minLength": 1,
+                                    "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]+$",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
                               "revision": {
                                 "type": "integer"
                               },
@@ -2835,6 +2864,7 @@
                               "dishId",
                               "stallId",
                               "pricingMode",
+                              "pricingNote",
                               "enabled",
                               "archivedAt",
                               "revision",
@@ -3383,6 +3413,20 @@
                                   }
                                 ]
                               },
+                              "pricingNote": {
+                                "anyOf": [
+                                  {
+                                    "description": "Variable-pricing display text, for example ¥1.48/50克. The whole-meal price is null.",
+                                    "maxLength": 200,
+                                    "minLength": 1,
+                                    "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]+$",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
                               "revision": {
                                 "type": "integer"
                               },
@@ -3399,6 +3443,7 @@
                               "dishId",
                               "stallId",
                               "pricingMode",
+                              "pricingNote",
                               "enabled",
                               "archivedAt",
                               "revision",
@@ -3638,6 +3683,20 @@
                           "variable"
                         ],
                         "type": "string"
+                      }
+                    ]
+                  },
+                  "pricingNote": {
+                    "anyOf": [
+                      {
+                        "description": "Variable-pricing display text, for example ¥1.48/50克. The whole-meal price is null.",
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]+$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
                       }
                     ]
                   },
@@ -4017,6 +4076,20 @@
                             }
                           ]
                         },
+                        "pricingNote": {
+                          "anyOf": [
+                            {
+                              "description": "Variable-pricing display text, for example ¥1.48/50克. The whole-meal price is null.",
+                              "maxLength": 200,
+                              "minLength": 1,
+                              "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]+$",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "revision": {
                           "type": "integer"
                         },
@@ -4033,6 +4106,7 @@
                         "dishId",
                         "stallId",
                         "pricingMode",
+                        "pricingNote",
                         "enabled",
                         "archivedAt",
                         "revision",
@@ -4278,6 +4352,20 @@
                           "variable"
                         ],
                         "type": "string"
+                      }
+                    ]
+                  },
+                  "pricingNote": {
+                    "anyOf": [
+                      {
+                        "description": "Variable-pricing display text, for example ¥1.48/50克. The whole-meal price is null.",
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]+$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
                       }
                     ]
                   },
@@ -4653,6 +4741,20 @@
                             }
                           ]
                         },
+                        "pricingNote": {
+                          "anyOf": [
+                            {
+                              "description": "Variable-pricing display text, for example ¥1.48/50克. The whole-meal price is null.",
+                              "maxLength": 200,
+                              "minLength": 1,
+                              "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]+$",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "revision": {
                           "type": "integer"
                         },
@@ -4669,6 +4771,7 @@
                         "dishId",
                         "stallId",
                         "pricingMode",
+                        "pricingNote",
                         "enabled",
                         "archivedAt",
                         "revision",
@@ -7420,6 +7523,20 @@
                         "type": "string"
                       }
                     ]
+                  },
+                  "pricingNote": {
+                    "anyOf": [
+                      {
+                        "description": "Variable-pricing display text, for example ¥1.48/50克. The whole-meal price is null.",
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]+$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -8868,6 +8985,20 @@
                             }
                           ]
                         },
+                        "pricingNote": {
+                          "anyOf": [
+                            {
+                              "description": "Variable-pricing display text, for example ¥1.48/50克. The whole-meal price is null.",
+                              "maxLength": 200,
+                              "minLength": 1,
+                              "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]+$",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "schedules": {
                           "items": {
                             "additionalProperties": false,
@@ -9279,6 +9410,20 @@
                                 "variable"
                               ],
                               "type": "string"
+                            }
+                          ]
+                        },
+                        "pricingNote": {
+                          "anyOf": [
+                            {
+                              "description": "Variable-pricing display text, for example ¥1.48/50克. The whole-meal price is null.",
+                              "maxLength": 200,
+                              "minLength": 1,
+                              "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]+$",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
                             }
                           ]
                         },
@@ -9936,7 +10081,7 @@
     },
     "/api/v1/decision-sessions/{id}/acceptance": {
       "post": {
-        "description": "Record the latest draw from an open session. The catalog entry must still be active. Its supply window may have ended, and acceptance does not reserve a meal.",
+        "description": "Accept the latest draw from an open, revision-matched session. The offering must remain active, match the session scope and exclusions, and have open or unknown supply hours. Acceptance does not reserve a meal.",
         "operationId": "POSTApiV1DecisionSessionsByIdAcceptance",
         "parameters": [
           {
@@ -10154,6 +10299,20 @@
                                 "variable"
                               ],
                               "type": "string"
+                            }
+                          ]
+                        },
+                        "pricingNote": {
+                          "anyOf": [
+                            {
+                              "description": "Variable-pricing display text, for example ¥1.48/50克. The whole-meal price is null.",
+                              "maxLength": 200,
+                              "minLength": 1,
+                              "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]+$",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
                             }
                           ]
                         },
@@ -10572,6 +10731,20 @@
                                 "variable"
                               ],
                               "type": "string"
+                            }
+                          ]
+                        },
+                        "pricingNote": {
+                          "anyOf": [
+                            {
+                              "description": "Variable-pricing display text, for example ¥1.48/50克. The whole-meal price is null.",
+                              "maxLength": 200,
+                              "minLength": 1,
+                              "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]+$",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
                             }
                           ]
                         },
@@ -11313,6 +11486,20 @@
                                   }
                                 ]
                               },
+                              "pricingNote": {
+                                "anyOf": [
+                                  {
+                                    "description": "Variable-pricing display text, for example ¥1.48/50克. The whole-meal price is null.",
+                                    "maxLength": 200,
+                                    "minLength": 1,
+                                    "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]+$",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
                               "schedules": {
                                 "items": {
                                   "additionalProperties": false,
@@ -11792,6 +11979,20 @@
                                 "variable"
                               ],
                               "type": "string"
+                            }
+                          ]
+                        },
+                        "pricingNote": {
+                          "anyOf": [
+                            {
+                              "description": "Variable-pricing display text, for example ¥1.48/50克. The whole-meal price is null.",
+                              "maxLength": 200,
+                              "minLength": 1,
+                              "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]+$",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
                             }
                           ]
                         },
@@ -13379,6 +13580,20 @@
                                           }
                                         ]
                                       },
+                                      "pricingNote": {
+                                        "anyOf": [
+                                          {
+                                            "description": "Variable-pricing display text, for example ¥1.48/50克. The whole-meal price is null.",
+                                            "maxLength": 200,
+                                            "minLength": 1,
+                                            "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]+$",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
                                       "schedules": {
                                         "items": {
                                           "additionalProperties": false,
@@ -13542,6 +13757,20 @@
                                               "variable"
                                             ],
                                             "type": "string"
+                                          }
+                                        ]
+                                      },
+                                      "pricingNote": {
+                                        "anyOf": [
+                                          {
+                                            "description": "Variable-pricing display text, for example ¥1.48/50克. The whole-meal price is null.",
+                                            "maxLength": 200,
+                                            "minLength": 1,
+                                            "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]+$",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
                                           }
                                         ]
                                       },
@@ -14095,6 +14324,20 @@
                                     }
                                   ]
                                 },
+                                "pricingNote": {
+                                  "anyOf": [
+                                    {
+                                      "description": "Variable-pricing display text, for example ¥1.48/50克. The whole-meal price is null.",
+                                      "maxLength": 200,
+                                      "minLength": 1,
+                                      "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]+$",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "schedules": {
                                   "items": {
                                     "additionalProperties": false,
@@ -14258,6 +14501,20 @@
                                         "variable"
                                       ],
                                       "type": "string"
+                                    }
+                                  ]
+                                },
+                                "pricingNote": {
+                                  "anyOf": [
+                                    {
+                                      "description": "Variable-pricing display text, for example ¥1.48/50克. The whole-meal price is null.",
+                                      "maxLength": 200,
+                                      "minLength": 1,
+                                      "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]+$",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
                                     }
                                   ]
                                 },
@@ -14839,6 +15096,20 @@
                                     }
                                   ]
                                 },
+                                "pricingNote": {
+                                  "anyOf": [
+                                    {
+                                      "description": "Variable-pricing display text, for example ¥1.48/50克. The whole-meal price is null.",
+                                      "maxLength": 200,
+                                      "minLength": 1,
+                                      "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]+$",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "schedules": {
                                   "items": {
                                     "additionalProperties": false,
@@ -15002,6 +15273,20 @@
                                         "variable"
                                       ],
                                       "type": "string"
+                                    }
+                                  ]
+                                },
+                                "pricingNote": {
+                                  "anyOf": [
+                                    {
+                                      "description": "Variable-pricing display text, for example ¥1.48/50克. The whole-meal price is null.",
+                                      "maxLength": 200,
+                                      "minLength": 1,
+                                      "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]+$",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
                                     }
                                   ]
                                 },
@@ -15453,6 +15738,20 @@
                                     }
                                   ]
                                 },
+                                "pricingNote": {
+                                  "anyOf": [
+                                    {
+                                      "description": "Variable-pricing display text, for example ¥1.48/50克. The whole-meal price is null.",
+                                      "maxLength": 200,
+                                      "minLength": 1,
+                                      "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]+$",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "schedules": {
                                   "items": {
                                     "additionalProperties": false,
@@ -15616,6 +15915,20 @@
                                         "variable"
                                       ],
                                       "type": "string"
+                                    }
+                                  ]
+                                },
+                                "pricingNote": {
+                                  "anyOf": [
+                                    {
+                                      "description": "Variable-pricing display text, for example ¥1.48/50克. The whole-meal price is null.",
+                                      "maxLength": 200,
+                                      "minLength": 1,
+                                      "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]+$",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
                                     }
                                   ]
                                 },
@@ -15972,6 +16285,20 @@
                                     "variable"
                                   ],
                                   "type": "string"
+                                }
+                              ]
+                            },
+                            "pricingNote": {
+                              "anyOf": [
+                                {
+                                  "description": "Variable-pricing display text, for example ¥1.48/50克. The whole-meal price is null.",
+                                  "maxLength": 200,
+                                  "minLength": 1,
+                                  "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]+$",
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
                                 }
                               ]
                             },
@@ -16533,6 +16860,20 @@
                               }
                             ]
                           },
+                          "pricingNote": {
+                            "anyOf": [
+                              {
+                                "description": "Variable-pricing display text, for example ¥1.48/50克. The whole-meal price is null.",
+                                "maxLength": 200,
+                                "minLength": 1,
+                                "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]+$",
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "schedules": {
                             "items": {
                               "additionalProperties": false,
@@ -17002,6 +17343,20 @@
                                 "variable"
                               ],
                               "type": "string"
+                            }
+                          ]
+                        },
+                        "pricingNote": {
+                          "anyOf": [
+                            {
+                              "description": "Variable-pricing display text, for example ¥1.48/50克. The whole-meal price is null.",
+                              "maxLength": 200,
+                              "minLength": 1,
+                              "pattern": "^(?=.*\\S)[^\\u0000\\r\\n]+$",
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
                             }
                           ]
                         },

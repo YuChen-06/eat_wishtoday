@@ -7,8 +7,8 @@ import { ApiError } from './api-client';
 import { formatOfferingPrice } from './display-semantics';
 import { toOfferingSnapshot, type OfferingSnapshot } from './offline/storage';
 
-export function OfferingDetailPage({ offeringId, timezone, now, fallback, fromHistory, onRecord }: {
-  offeringId: string; timezone: string; now: Date; fallback?: OfferingSnapshot; fromHistory: boolean; onRecord: (offering: OfferingSnapshot) => void;
+export function OfferingDetailPage({ offeringId, fallback, fromHistory, timezone, now, onRecord }: {
+  offeringId: string; fallback?: OfferingSnapshot; fromHistory: boolean; timezone: string; now: Date; onRecord: (offering: OfferingSnapshot) => void;
 }) {
   const [detail, setDetail] = useState<OfferingDetail | null>(null);
   const [retry, setRetry] = useState(0);
@@ -31,7 +31,10 @@ export function OfferingDetailPage({ offeringId, timezone, now, fallback, fromHi
   }, [offeringId, retry]);
 
   const offering = (fromHistory ? fallback : undefined) ?? detail?.offering ?? fallback;
-  const availability = detail ? availabilityAt(detail.offering.schedules ?? [], detail.offering.exceptions ?? [], timezone, now, detail.offering.enabled) : 'unknown';
+  const listing = detail?.offering;
+  const availability = !fromHistory && listing
+    ? availabilityAt(listing.schedules ?? [], listing.exceptions ?? [], timezone, now, listing.enabled)
+    : 'unknown';
   const offeringPhotos = detail?.media.offering.filter(item => !failedPhotos.has(item.id)) ?? [];
   const dishPhotos = detail?.media.dish.filter(item => !failedPhotos.has(item.id)) ?? [];
   const stallPhotos = detail?.media.stall.filter(item => !failedPhotos.has(item.id)) ?? [];
@@ -42,15 +45,14 @@ export function OfferingDetailPage({ offeringId, timezone, now, fallback, fromHi
   if (!offering) return <section className="empty-state"><h1>暂时无法打开菜品</h1>{status}{back}</section>;
   return <article className="offering-detail" aria-labelledby="offering-detail-title">
     {back}{status}
-    <div className={`detail-hero${primaryPhoto ? ' has-photo' : ''}`}>
+    <div className="detail-hero">
       {primaryPhoto && <img className="detail-photo" src={primaryPhoto.url} alt={primaryPhoto.altText || offering.dishName} width={primaryPhoto.width} height={primaryPhoto.height} fetchPriority="high" onError={() => setFailedPhotos(current => new Set(current).add(primaryPhoto.id))}/>}
       <div>
         {(fromHistory || !detail && !loading) && <p className="eyebrow">{fromHistory ? '用餐时的记录' : '已保存的信息'}</p>}
         <h1 id="offering-detail-title">{offering.dishName}</h1>
-        <p className="detail-stall">{offering.stallName}</p>
-        <p className="detail-location"><MapPin size={17} aria-hidden="true"/>{offering.campusName} · {offering.canteenName} · {offering.floorLabel}</p>
+        <div className="detail-location"><MapPin size={17} aria-hidden="true"/><div>{offering.campusName} · {offering.canteenName} · {offering.floorLabel}<br/>{offering.stallName}</div></div>
         <strong className="detail-price">{formatOfferingPrice(offering)}</strong>
-        <p className="detail-availability">{notFound ? '已下架或暂不可用' : loading ? '正在确认供应状态…' : availability === 'available' ? '当前在供应时段内' : availability === 'unavailable' ? '当前不在供应时段' : '供应时段待确认'}</p>
+        {availability !== 'unknown' && <p className="quiet-note">{availability === 'available' ? '当前在供应时段内' : '当前不在供应时段'}</p>}
       </div>
     </div>
     {!!stallPhotos.length && <section className="detail-wayfinding" aria-labelledby="wayfinding-title"><h2 id="wayfinding-title">窗口照片</h2><div className="wayfinding-photos">{stallPhotos.map(photo => <img key={photo.id} src={photo.thumbnailUrl} alt={photo.altText || `${offering.stallName}窗口`} width={photo.width} height={photo.height} loading="lazy" onError={() => setFailedPhotos(current => new Set(current).add(photo.id))}/>)}</div></section>}

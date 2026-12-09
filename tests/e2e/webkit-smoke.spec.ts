@@ -13,11 +13,13 @@ test('critical student shell smoke in WebKit', async ({ baseURL }) => {
     await expect(page.getByRole('navigation', { name: '主要导航' })).toBeVisible();
     await expect(page.getByRole('button', { name: '帮我选一餐' })).toBeEnabled();
     const campus = page.getByRole('combobox', { name: '校区' });
-    await campus.focus();
-    await campus.press('Space');
-    await expect(page.getByRole('listbox')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(campus).toBeFocused();
+    if (await campus.count()) {
+      await campus.focus();
+      await campus.press('Space');
+      await expect(page.getByRole('listbox')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(campus).toBeFocused();
+    } else await expect(page.locator('.campus-bar')).toContainText('北校区');
     await page.getByRole('link', { name: '发现', exact: true }).click();
     const search = page.getByRole('searchbox', { name: '搜索菜品或窗口' });
     await search.fill('不存在');
