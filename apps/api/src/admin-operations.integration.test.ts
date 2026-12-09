@@ -256,6 +256,31 @@ describe('admin operations API',()=>{
   expect(aggregateSecond.statusCode,aggregateSecond.body).toBe(200);expect(aggregateSecond.json().items.map((row:any)=>row.amount)).toEqual(['100.00']);
  });
 
+ it('paginates audit events by exact timestamp and descending UUID',async()=>{
+  await resetGrant('stall',stallNorth);
+  const newestHigh='00000000-0000-4000-8000-000000000002';
+  const newestLow='00000000-0000-4000-8000-000000000001';
+  const older='00000000-0000-4000-8000-000000000003';
+  const latestAt='2030-01-01T16:00:00.123999Z',olderAt='2030-01-01T16:00:00.123456Z';
+  await pool.query(`INSERT INTO admin_audit_events(id,school_id,actor_user_id,action,resource_type,resource_id,campus_id,canteen_id,stall_id,request_id,occurred_at)
+    SELECT event.id,$1,$2,'update','offering',$3,$4,$5,event.stall_id,'audit-cursor-test',event.occurred_at
+    FROM unnest($6::uuid[],$7::uuid[],$8::timestamptz[]) AS event(id,stall_id,occurred_at)`,
+  [schoolId,userId,offeringAlpha,campusId,canteenId,[older,newestLow,newestHigh,randomUUID()],[stallNorth,stallNorth,stallNorth,stallSouth],[olderAt,latestAt,latestAt,latestAt]]);
+  const url=`/api/v1/admin/audit?actorId=${userId}&resourceType=offering&action=update&fromDate=2030-01-02&toDate=2030-01-02&limit=1`;
+  let cursor:string|null=null;
+  for(const id of [newestHigh,newestLow,older]){
+   const page=await app.inject({url:cursor?`${url}&cursor=${encodeURIComponent(cursor)}`:url});
+   expect(page.statusCode,page.body).toBe(200);
+   const body=page.json();
+   expect(body.items.map((row:any)=>row.id)).toEqual([id]);
+   expect(body.items[0].occurredAt).toBe('2030-01-01T16:00:00.123Z');
+   expect(body.items[0]).not.toHaveProperty('cursorAt');
+   cursor=body.nextCursor;
+   if(id!==older)expect(cursor).toBeTruthy();
+  }
+  expect(cursor).toBeNull();
+ });
+
  it('documents the new admin routes and ETags',async()=>{
   const openApi=await app.inject({url:'/openapi.json'});expect(openApi.statusCode).toBe(200);
   const paths=openApi.json().paths;

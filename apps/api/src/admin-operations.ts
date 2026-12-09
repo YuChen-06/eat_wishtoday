@@ -33,14 +33,15 @@ export function registerAdminOperationsRoutes(app:FastifyInstance,db:()=>pg.Pool
     const position=request.query.cursor?readCursor(request.query.cursor,scope):null;
     if(position&&(!Number.isFinite(Date.parse(position.at??''))||!isUuid(position.id)))throw failure(400,'invalid_cursor','审计分页游标无效');
     const access=grantExists({user:'$1',school:'e.school_id',permission:'catalog.audit.read',scope:{campus:'e.campus_id',canteen:'e.canteen_id',stall:'e.stall_id'}});
-    const result=await db().query(`SELECT e.id,e.occurred_at AS "occurredAt",e.actor_user_id AS "actorId",u.nickname AS "actorLabel",e.action,e.resource_type AS "resourceType",e.resource_id AS "resourceId",e.request_id AS "requestId",e.metadata
+    const result=await db().query(`SELECT e.id,e.occurred_at AS "occurredAt",to_char(e.occurred_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "cursorAt",
+      e.actor_user_id AS "actorId",u.nickname AS "actorLabel",e.action,e.resource_type AS "resourceType",e.resource_id AS "resourceId",e.request_id AS "requestId",e.metadata
       FROM admin_audit_events e JOIN users u ON u.id=e.actor_user_id AND u.school_id=e.school_id
       WHERE e.school_id=$2 AND ${access} AND ($3::date IS NULL OR (e.occurred_at AT TIME ZONE (SELECT s.timezone FROM schools s WHERE s.id=e.school_id))::date >= $3)
         AND ($4::date IS NULL OR (e.occurred_at AT TIME ZONE (SELECT s.timezone FROM schools s WHERE s.id=e.school_id))::date <= $4)
         AND ($5::uuid IS NULL OR e.actor_user_id=$5) AND ($6::text IS NULL OR e.resource_type=$6) AND ($7::text IS NULL OR e.action=$7)
         AND ($8::timestamptz IS NULL OR (e.occurred_at,e.id)<($8,$9::uuid))
       ORDER BY e.occurred_at DESC,e.id DESC LIMIT $10`,[principal.id,principal.schoolId,filters.fromDate,filters.toDate,filters.actorId,filters.resourceType,filters.action,position?.at??null,position?.id??null,limit+1]);
-    const hasMore=result.rows.length>limit,items=result.rows.slice(0,limit),last=items.at(-1);
-    return reply.send({timezone:school.rows[0].timezone,items,nextCursor:hasMore&&last?writeCursor(scope,{at:new Date(last.occurredAt).toISOString(),id:last.id}):null});
+    const hasMore=result.rows.length>limit,page=result.rows.slice(0,limit),last=page.at(-1);
+    return reply.send({timezone:school.rows[0].timezone,items:page.map(({cursorAt,...row})=>row),nextCursor:hasMore&&last?writeCursor(scope,{at:last.cursorAt,id:last.id}):null});
   });
 }
