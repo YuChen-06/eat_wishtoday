@@ -86,7 +86,7 @@ export function App() {
         </>}/>
         <Route path="/explore" element={<ExploreScreen {...catalogState} campus={bootstrap.campuses.find(campus => campus.id === campusId)} canteens={canteens} canteenId={canteenId} onCanteenChange={setCanteenId} search={search} onSearchChange={setSearch} offerings={displayed} onBrowseAll={() => { setCanteenId(''); setSearch(''); }} onChooseFromCanteen={() => navigate(exploreDecisionPath(canteenId))}/>}/>
         <Route path="/history" element={<HistoryScreen history={history.history} schoolId={bootstrap.school.id} campuses={bootstrap.campuses} campusId={campusId} timezone={timezone} loading={history.historyLoading} readError={history.historyError} onRetry={history.retryHistory} onSave={history.saveManualMeal} onDelete={history.deleteMeal}/>}/>
-        <Route path="/offerings/:offeringId" element={<OfferingDetailRoute onRecord={setManualOffering}/>}/>
+        <Route path="/offerings/:offeringId" element={<OfferingDetailRoute timezone={timezone} now={now} onRecord={setManualOffering}/>}/>
         <Route path="*" element={<section className="empty-state"><h1>页面不存在</h1><Link to="/" className="primary-button">回到首页</Link></section>}/>
       </Routes></Suspense>}
     {manualOffering && bootstrap && <ManualMealDialog schoolId={bootstrap.school.id} campuses={bootstrap.campuses} timezone={timezone} initialCampusId={manualOffering.campusId} initialOffering={manualOffering} onClose={() => setManualOffering(null)} onSubmit={history.saveManualMeal}/>}
@@ -94,11 +94,11 @@ export function App() {
   </AppShell>;
 }
 
-function OfferingDetailRoute({ onRecord }: { onRecord: (offering: OfferingSnapshot) => void }) {
+function OfferingDetailRoute({ timezone, now, onRecord }: { timezone: string; now: Date; onRecord: (offering: OfferingSnapshot) => void }) {
   const { offeringId = '' } = useParams();
   const state = useLocation().state as { snapshot?: OfferingSnapshot; history?: boolean } | null;
   const fallback = state?.snapshot?.id === offeringId ? state.snapshot : undefined;
-  return <OfferingDetailPage key={offeringId} offeringId={offeringId} fallback={fallback} fromHistory={Boolean(state?.history && fallback)} onRecord={onRecord}/>;
+  return <OfferingDetailPage key={offeringId} offeringId={offeringId} fallback={fallback} fromHistory={Boolean(state?.history && fallback)} timezone={timezone} now={now} onRecord={onRecord}/>;
 }
 
 function CampusAnnouncement({ campusId }: { campusId: string }) {

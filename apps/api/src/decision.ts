@@ -288,7 +288,7 @@ export function registerDecisionRoutes(
         await user(request, reply);
       },
       schema: {
-        description: 'Record the latest draw from an open session. The catalog entry must still be active. Its supply window may have ended, and acceptance does not reserve a meal.',
+        description: 'Accept the latest draw from an open, revision-matched session. The offering must remain active, match the session scope and exclusions, and have open or unknown supply hours. Acceptance does not reserve a meal.',
         headers: CommandHeadersSchema,
         params: {
           type: "object",

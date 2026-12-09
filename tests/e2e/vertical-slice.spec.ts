@@ -55,6 +55,31 @@ test.describe('draw eligibility at night', () => {
     await expect(page.getByRole('heading', { name: '时段待确认的主餐' })).toBeVisible();
     await expect(page.locator('.offering-card')).toHaveCount(4);
   });
+
+  for (const change of ['closed', 'removed'] as const) {
+    test(`first acceptance rejects a ${change} offering after catalog refresh`, async ({ page }) => {
+      let refreshed = false;
+      await page.route('**/api/v1/offerings?*', async route => {
+        const response = await route.fetch();
+        const body = await response.json();
+        const [offering] = body.items;
+        const exceptions = refreshed && change === 'closed'
+          ? [{ localDate: '2026-10-12', startMinute: 0, endMinute: 1440, kind: 'closed' }]
+          : [];
+        const items = refreshed && change === 'removed' ? [] : [{ ...offering, schedules: [], exceptions }];
+        await route.fulfill({ response, json: { ...body, items, nextCursor: null } });
+      });
+      await page.goto('/');
+      await page.getByTestId('draw').click();
+      await expect(page.getByTestId('reroll')).toBeEnabled();
+      refreshed = true;
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await expect(page.getByTestId('reroll')).toBeDisabled();
+      await page.getByTestId('accept').click();
+      await expect(page.getByRole('dialog').getByRole('alert')).toHaveText('这道菜当前不可选，请再抽一次或查看菜单。');
+      expect(await localRows(page, 'acceptances')).toEqual([]);
+    });
+  }
 });
 
 test('a draw rechecks eligibility between availability timer ticks', async ({ page }) => {

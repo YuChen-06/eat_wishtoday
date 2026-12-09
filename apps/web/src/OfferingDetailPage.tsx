@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { MapPin } from 'lucide-react';
+import { availabilityAt } from '@eat/decision-engine';
 import { fetchOfferingDetail, type OfferingDetail } from './api';
 import { ApiError } from './api-client';
 import { formatOfferingPrice } from './display-semantics';
 import { toOfferingSnapshot, type OfferingSnapshot } from './offline/storage';
 
-export function OfferingDetailPage({ offeringId, fallback, fromHistory, onRecord }: {
-  offeringId: string; fallback?: OfferingSnapshot; fromHistory: boolean; onRecord: (offering: OfferingSnapshot) => void;
+export function OfferingDetailPage({ offeringId, fallback, fromHistory, timezone, now, onRecord }: {
+  offeringId: string; fallback?: OfferingSnapshot; fromHistory: boolean; timezone: string; now: Date; onRecord: (offering: OfferingSnapshot) => void;
 }) {
   const [detail, setDetail] = useState<OfferingDetail | null>(null);
   const [retry, setRetry] = useState(0);
@@ -30,6 +31,10 @@ export function OfferingDetailPage({ offeringId, fallback, fromHistory, onRecord
   }, [offeringId, retry]);
 
   const offering = (fromHistory ? fallback : undefined) ?? detail?.offering ?? fallback;
+  const listing = detail?.offering;
+  const availability = !fromHistory && listing
+    ? availabilityAt(listing.schedules ?? [], listing.exceptions ?? [], timezone, now, listing.enabled)
+    : 'unknown';
   const offeringPhotos = detail?.media.offering.filter(item => !failedPhotos.has(item.id)) ?? [];
   const dishPhotos = detail?.media.dish.filter(item => !failedPhotos.has(item.id)) ?? [];
   const stallPhotos = detail?.media.stall.filter(item => !failedPhotos.has(item.id)) ?? [];
@@ -47,6 +52,7 @@ export function OfferingDetailPage({ offeringId, fallback, fromHistory, onRecord
         <h1 id="offering-detail-title">{offering.dishName}</h1>
         <div className="detail-location"><MapPin size={17} aria-hidden="true"/><div>{offering.campusName} · {offering.canteenName} · {offering.floorLabel}<br/>{offering.stallName}</div></div>
         <strong className="detail-price">{formatOfferingPrice(offering)}</strong>
+        {availability !== 'unknown' && <p className="quiet-note">{availability === 'available' ? '当前在供应时段内' : '当前不在供应时段'}</p>}
       </div>
     </div>
     {!!stallPhotos.length && <section className="detail-wayfinding" aria-labelledby="wayfinding-title"><h2 id="wayfinding-title">窗口照片</h2><div className="wayfinding-photos">{stallPhotos.map(photo => <img key={photo.id} src={photo.thumbnailUrl} alt={photo.altText || `${offering.stallName}窗口`} width={photo.width} height={photo.height} loading="lazy" onError={() => setFailedPhotos(current => new Set(current).add(photo.id))}/>)}</div></section>}

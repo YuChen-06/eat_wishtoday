@@ -272,7 +272,7 @@ Shared appearance retains the stored accent and text-size identifiers. Light and
 
 ## 2026-12-09 — Draw eligibility for unknown supply hours
 
-Enabled catalog offerings with unknown supply hours can enter the same decision pool as offerings currently serving. Supply windows and closure exceptions still determine when an offering is unavailable. The public catalog filter `available=true` continues to require confirmed availability at the evaluation time. The API checks current eligibility again when saving a choice.
+Enabled catalog offerings with unknown supply hours can enter the same decision pool as offerings currently serving. Supply windows and closure exceptions still determine when an offering is unavailable. The public catalog filter `available=true` continues to require confirmed availability at the evaluation time. The Web rechecks the offering, current scope, daily exclusions, and supply hours on first confirmation using the catalog already loaded on the device. The cached catalog supports the same action offline. The API checks current eligibility when accepting a choice. Recording an already confirmed choice and adding a past meal stay independent of the current supply window.
 
 ## 2026-12-09 — Photo menu prices and unit pricing
 
