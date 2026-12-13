@@ -10,7 +10,7 @@ Eat WishToday is an anonymous, mobile-first campus meal picker: a React PWA, a F
 
 ## Next
 
-- Provision the first production Admin through the Access CLI, verify a real Access login, then disable password auth where Access is used.
+- Extend the existing Access application to `/api/admin-access/*` and `/api/v1/admin/*`, map an operator email with the Access CLI, verify a real Access login and catalog write, then disable password auth where Access is used.
 - Verify supply hours against on-site evidence and keep the published menu current.
 - Check install, update, offline and storage behavior on real devices.
 - Add monitoring and alerting for the Tunnel and API. Enable R2 media storage when an account is ready.
