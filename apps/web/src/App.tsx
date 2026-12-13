@@ -3,7 +3,6 @@ import { Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-
 import { ChevronDown, X } from 'lucide-react';
 import { announcementCtaPath, type Offering } from '@eat/contracts';
 import { availabilityAt, localDateAt } from '@eat/decision-engine';
-import { AboutPage } from './AboutPage';
 import { fetchAnnouncements, type Announcement } from './api';
 import { AppShell } from './AppShell';
 import { DailyExclusions } from './DailyExclusions';
@@ -11,8 +10,6 @@ import { decisionCanteenForRoute, exploreDecisionPath } from './decision-scope';
 import { ManualMealDialog } from './ManualMealDialog';
 import { toOfferingSnapshot, type OfferingSnapshot } from './offline/storage';
 import { DecideScreen, ExploreScreen, HistoryScreen } from './ProductScreens';
-import { ResultSheet } from './ResultSheet';
-import { SettingsPage } from './SettingsPage';
 import { StatusSlot } from './StatusSlot';
 import { useCatalog } from './state/use-catalog';
 import { useDecision } from './state/use-decision';
@@ -21,6 +18,9 @@ import { useStartup } from './state/use-startup';
 import { useFeedback } from './ui/Feedback';
 
 const OfferingDetailPage = lazy(() => import('./OfferingDetailPage').then(module => ({ default: module.OfferingDetailPage })));
+const ResultSheet = lazy(() => import('./ResultSheet').then(module => ({ default: module.ResultSheet })));
+const SettingsPage = lazy(() => import('./SettingsPage').then(module => ({ default: module.SettingsPage })));
+const AboutPage = lazy(() => import('./AboutPage').then(module => ({ default: module.AboutPage })));
 
 export function App() {
   const { pathname, search: routeSearch, hash } = useLocation();
@@ -45,6 +45,11 @@ export function App() {
   const utilityPage = pathname === '/settings' || pathname === '/about';
   const exclusions = preferences?.exclusionLocalDate === localDateAt(timezone, now) ? preferences : undefined;
   const hasExclusions = Boolean(exclusions?.excludedDishIds.length || exclusions?.excludedStallIds.length);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void import('./ResultSheet'); }, 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     const update = () => setNow(new Date());
@@ -80,7 +85,7 @@ export function App() {
         catalogError={menuPage ? catalog.catalogError : null} catalogSource={menuPage ? catalog.catalogSource : 'none'} cachedAt={catalog.cachedAt} onRetry={catalog.reload}/>
       {menuPage && <CampusAnnouncement campusId={campusId}/>}
     </>}
-    {utilityPage ? pathname === '/about' ? <AboutPage/> : <SettingsPage
+    {utilityPage ? <Suspense fallback={<p role="status">正在加载…</p>}>{pathname === '/about' ? <AboutPage/> : <SettingsPage
       canManage={Boolean(bootstrap)}
       schoolId={schoolId}
       timezone={timezone}
@@ -89,7 +94,7 @@ export function App() {
       onRefreshCatalog={catalog.reload}
       onHistoryImported={history.retryHistory}
       onClearHistory={async () => { await history.clearHistory(); decision.clearAcceptance(); }}
-      onResetPreferences={async () => { if (!await resetPreferences()) throw new Error('Preferences not saved'); setCanteenId(''); decision.setDecideCanteenId(''); notify('用餐偏好已重置。'); }}/>
+      onResetPreferences={async () => { if (!await resetPreferences()) throw new Error('Preferences not saved'); setCanteenId(''); decision.setDecideCanteenId(''); notify('用餐偏好已重置。'); }}/>}</Suspense>
       : bootstrap && <Suspense fallback={<p role="status">正在加载…</p>}><Routes>
         <Route path="/" element={<>
           <DecideScreen {...catalogState} canteens={canteens} canteenId={decision.decideCanteenId} onCanteenChange={decision.setDecideCanteenId} candidateCount={decision.candidatesCount} saving={decision.saving} acceptance={decision.acceptance} hasExclusions={hasExclusions} onDraw={draw} onRecordMeal={() => void decision.recordMeal()}/>
@@ -101,7 +106,7 @@ export function App() {
         <Route path="*" element={<section className="empty-state"><h1>页面不存在</h1><Link to="/" className="primary-button">回到首页</Link></section>}/>
       </Routes></Suspense>}
     {manualOffering && bootstrap && <ManualMealDialog schoolId={bootstrap.school.id} campuses={bootstrap.campuses} timezone={timezone} initialCampusId={manualOffering.campusId} initialOffering={manualOffering} onClose={() => setManualOffering(null)} onSubmit={history.saveManualMeal}/>}
-    {decision.sheetOpen && decision.result && decision.shownResult && <ResultSheet result={decision.result} shownResult={decision.shownResult} rolling={decision.rolling} error={actionError} online={catalog.online} catalogSource={catalog.catalogSource} acceptance={decision.acceptance} saving={decision.saving} announcement={decision.announcement} candidatesCount={decision.candidatesCount} onClose={decision.closeSheet} onRecord={() => void decision.recordMeal()} onAccept={() => void decision.accept()} onDraw={draw} onExclude={(kind, offering) => void decision.exclude(kind, offering)} onOpenDetail={openDetail}/>}
+    <Suspense fallback={null}>{decision.sheetOpen && decision.result && decision.shownResult && <ResultSheet result={decision.result} shownResult={decision.shownResult} rolling={decision.rolling} error={actionError} online={catalog.online} catalogSource={catalog.catalogSource} acceptance={decision.acceptance} saving={decision.saving} announcement={decision.announcement} candidatesCount={decision.candidatesCount} onClose={decision.closeSheet} onRecord={() => void decision.recordMeal()} onAccept={() => void decision.accept()} onDraw={draw} onExclude={(kind, offering) => void decision.exclude(kind, offering)} onOpenDetail={openDetail}/>}</Suspense>
   </AppShell>;
 }
 
