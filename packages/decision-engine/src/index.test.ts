@@ -21,8 +21,20 @@ describe('decision engine', () => {
   expect(filterCandidates([outsideHours,unknownHours])).toEqual([unknownHours]);
   const variable={...candidate,pricingMode:'variable' as const,price:null};expect(filterCandidates([variable])).toEqual([variable]);
  });
- it('never empties an all-recent eligible pool', () => {
-  expect(drawCandidate([candidate],{recentDishIds:['dish'],rng:()=>0})).toEqual(candidate);
+ it('treats the reviewed unknown-hour catalogue as eligible', () => {
+  const items = Array.from({length: 169}, (_, index) => ({
+    ...candidate,
+    id: `offering-${index}`,
+    dishId: `dish-${index}`,
+    stallId: `stall-${index % 16}`,
+    availability: 'unknown' as const,
+    ...(index === 168 ? {enabled: false} : {}),
+  }));
+  expect(filterCandidates(items, {campusId: 'campus'})).toHaveLength(168);
+  expect(drawCandidate(items, {filters: {campusId: 'campus'}, rng: seededRandom(20261213)})).not.toBeNull();
+  expect(filterCandidates(items, {campusId: 'campus', excludedStallIds: ['stall-0']}).every(item => item.stallId !== 'stall-0')).toBe(true);
+ });
+ it('never empties an all-recent eligible pool', () => {  expect(drawCandidate([candidate],{recentDishIds:['dish'],rng:()=>0})).toEqual(candidate);
   expect(drawCandidate([],{})).toBeNull();
  });
  it('shares the weighted selector with non-catalog candidates', () => {
