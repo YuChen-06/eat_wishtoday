@@ -16,7 +16,7 @@ flowchart TB
 
 The diagram is an orientation aid; route schemas, domain modules, and deployment files remain the source of truth.
 
-The current application is a TypeScript/Fastify modular API and React/Vite Web client backed by PostgreSQL. The Admin password service uses Better Auth sessions; application-owned school checks and scoped RBAC authorize Admin operations. Private browser state stays in IndexedDB/local presentation storage. Business records are authoritative, while analytics events are append-only snapshots. PostgreSQL stores media metadata and binary objects live in the configured media store.
+The current application is a TypeScript/Fastify modular API and React/Vite Web client backed by PostgreSQL. The Admin password service uses Better Auth sessions; application-owned school checks and scoped RBAC authorize Admin operations. Private browser state stays in IndexedDB. PostgreSQL stores catalog, accounts, audit and media metadata; binary media objects live behind `MediaStorage` and are intentionally unconfigured in this repository.
 
 ## Product and domain boundaries
 
@@ -28,10 +28,7 @@ The student MVP prioritizes anonymous meal decisions, campus menu browsing, and 
 - Dish is a durable asset sold at multiple Stalls. The sales relationship must express current price, sale status, dates/times and stall-specific information. Price history must preserve historical facts. Stalls and dishes both need images, especially stall photos for wayfinding.
 - Draw, acceptance and actual meal recording are different actions. Redraws are unlimited. Daily exclusions support Dish and Stall; recent meals may reduce weights but must not themselves exhaust candidates.
 - Decide defaults to every canteen in the current campus. Explore filters stay local to Explore. The explicit canteen handoff carries only that canteen into Decide, and leaving Decide restores the default scope.
-- The student Web keeps meal snapshots in IndexedDB, including a saved price when known. Students can record a decision, add a past meal from the catalog or enter its name, and edit or delete their local records. Settings clears this school's anonymous history and pending decisions in one transaction. Campus and daily exclusions have a separate reset. Prior account-owned records remain in storage outside anonymous History.
-- Pools support official offerings/stalls, private off-campus places and custom text/food. Private and link sharing come first; a public community is later work. Private candidates must not be forced into official Stall/Dish records. Public promotion of private places requires moderation.
-- Rankings may represent ratings, popularity, accepted choices, confirmed meals, trends or revisits. Administration chooses a defined ranking type, time range, resource scope, object type and visibility, not arbitrary algorithm formulas.
-- Individual leaderboard participation is opt-in with anonymous, nickname or nonparticipating display. Personal analytics and administrator aggregates are separate; access to someone's full meal history requires a distinct audit permission if introduced.
+- The student Web keeps meal snapshots in IndexedDB, including a saved price when known. Students can record a decision, add a past meal from the catalog or enter its name, and edit or delete their local records. Settings clears this school's anonymous history and pending decisions in one transaction. Campus and daily exclusions have a separate reset.
 
 ## Approval boundary
 
@@ -81,7 +78,7 @@ Ordinary menu maintenance starts from an existing Stall and creates Dish + Offer
 
 Device-local MealLog records keep their original snapshots. Owners can correct the occurred time, replace the Offering only for manually recorded meals, and delete a record; clearing history remains a school-scoped IndexedDB transaction. The anonymous Web does not synchronize this history to the server.
 
-The synthetic preview catalog contains 135 catalog-fixture Offerings, 92 Dishes and 33 Stalls, alongside the base boundary fixture. Eighteen Offerings have school-local 17:00–23:00 schedules; half-open schedule intervals mean 22:59 is available and 23:00 is closed. The personal sample also includes two ratings, favorites, a corrected-time/unknown-price manual MealLog, and a historical Offering snapshot. These seeded personal rows are retained deterministic fixture coverage; the student Web does not read them. The fixture remains insert-only, so re-seeding adds missing rows without replacing developer-managed data.
+The synthetic preview catalog contains 135 catalog-fixture Offerings, 92 Dishes and 33 Stalls, alongside the base boundary fixture. Eighteen Offerings have school-local 17:00–23:00 schedules; half-open schedule intervals mean 22:59 is available and 23:00 is closed. Historical rating, favorite and meal rows remain in the fixture for migration coverage; the student Web does not read them. The fixture remains insert-only, so re-seeding adds missing rows without replacing developer-managed data.
 
 Student typography uses semantic page, heading, card-title, body, secondary, label and price tokens over system fonts. Light and dark modes share neutral surfaces and six accent families with Admin and portal controls. The startup script reads local appearance and text size before the app loads. History uses a per-record action menu and confirms deletion. Historical detail retains the saved Offering snapshot when the live entry is unavailable.
 ## Development runtime and authentication

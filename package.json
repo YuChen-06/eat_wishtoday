@@ -1,7 +1,12 @@
 {
-  "name": "eat-what-today",
-  "version": "1.0.0",
-  "description": "Campus dining decision web app with API and admin",
+  "name": "eat-wishtoday",
+  "version": "0.1.0-preview.3",
+  "description": "Anonymous campus meal picker with a Fastify API, PostgreSQL and a self-hosted Admin",
+  "license": "MIT",
+  "author": "YuChen-06",
+  "homepage": "https://eat.ychub.xyz/",
+  "repository": {"type": "git", "url": "git+https://github.com/YuChen-06/eat_wishtoday.git"},
+  "bugs": {"url": "https://github.com/YuChen-06/eat_wishtoday/issues"},
   "scripts": {
     "build:packages": "npm run build -w @eat/contracts && npm run build -w @eat/decision-engine && npm run build -w @eat/db",
     "typecheck": "npm run build:packages && npm run typecheck --workspaces --if-present",
@@ -17,14 +22,13 @@
     "db:migrate": "node --env-file-if-exists=.env --import tsx packages/db/src/migrate.ts",
     "db:seed": "node --env-file-if-exists=.env --import tsx packages/db/src/seed.ts",
     "ops": "node --env-file-if-exists=.env scripts/ops.mjs",
+    "admin:access": "node --env-file-if-exists=.env scripts/grant-access-admin.mjs",
     "benchmark": "node --env-file-if-exists=.env --import tsx scripts/benchmark-platform.mts",
     "preview": "node scripts/preview.mjs",
     "preview:smoke": "node --env-file-if-exists=.env scripts/preview-smoke.mjs",
     "dev:doctor": "npm run build:packages --silent && node --env-file-if-exists=.env scripts/dev-doctor.mjs"
   },
-  "keywords": [],
-  "author": "",
-  "license": "",
+  "keywords": ["campus", "dining", "meal-picker", "pwa", "fastify", "postgresql"],
   "dependencies": {},
   "devDependencies": {
     "typescript": "7.0.2",

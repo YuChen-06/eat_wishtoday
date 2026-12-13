@@ -48,11 +48,13 @@ function audience(value: string | undefined) {
   return /^[A-Za-z0-9._:-]{1,512}$/.test(candidate) ? candidate : null;
 }
 
-function jwksUrl(value: string | undefined, domain: string) {
-  if (!value?.trim()) return `https://${domain}/cdn-cgi/access/certs`;
+function jwksUrl(value: string | undefined, domain: string, production: boolean) {
+  const official = `https://${domain}/cdn-cgi/access/certs`;
+  if (!value?.trim()) return official;
   try {
     const url = new URL(value.trim());
     if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.hash) return null;
+    if (production && url.href !== official) return null;
     return url.href;
   } catch {
     return null;
@@ -94,14 +96,17 @@ export function createCloudflareAccess(
 
   const domain = teamDomain(env.CF_ACCESS_TEAM_DOMAIN);
   const aud = audience(env.CF_ACCESS_AUD);
-  const certsUrl = domain ? jwksUrl(env.CF_ACCESS_JWKS_URL, domain) : null;
+  const production = env.NODE_ENV === "production";
+  const certsUrl = domain ? jwksUrl(env.CF_ACCESS_JWKS_URL, domain, production) : null;
   const reason = !domain
     ? "invalid_team_domain"
     : !aud
       ? "invalid_audience"
       : !certsUrl
-        ? "invalid_jwks_url"
-        : env.NODE_ENV === "production" && certsUrl.startsWith("http:")
+        ? production && env.CF_ACCESS_JWKS_URL
+          ? "jwks_override_forbidden"
+          : "invalid_jwks_url"
+        : production && certsUrl.startsWith("http:")
           ? "jwks_requires_https"
           : null;
   if (reason || !domain || !aud || !certsUrl) {

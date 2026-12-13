@@ -20,7 +20,7 @@ main 始终保持可运行，不在其上做大量实验。短期分支按工作
 4. 推送短期分支，向 `main` 发起 GitHub pull request。通过 `Check` 并完成评审后，在 GitHub 合并。
 5. 不要 force push 或改写共享历史。
 
-GitHub Actions 在面向 `main` 的 pull request 和 `main` 推送上运行 `npm ci` 和 `npm run check`。PostgreSQL 集成和浏览器测试保留为本地评审证据。详见 [GitHub 工作流](docs/github-workflow.md)。
+GitHub Actions 在面向 `main` 的 pull request 和 `main` 推送上运行 `npm run check`、生产构建、PostgreSQL 集成测试和核心 Chromium E2E。详见 [GitHub 工作流](docs/github-workflow.md)。
 
 ## 文档
 

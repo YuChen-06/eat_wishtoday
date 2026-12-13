@@ -1,88 +1,140 @@
-# Eat WishToday
+# Eat WishToday 今天吃什么
 
-Eat WishToday is a campus dining app with a React/PWA client, Fastify API, and PostgreSQL.
+An anonymous, mobile-first campus meal picker for Henan Agricultural University, built as a PWA with a Fastify API, PostgreSQL and a self-hosted Admin. No account is needed to decide what to eat.
 
-The student Web app supports anonymous menu browsing, meal decisions, daily exclusions, and device-local meal history. The operations Admin has a separate password login. Development catalog data is synthetic and does not represent a real campus menu.
+[**Open the live app →**](https://eat.ychub.xyz/)
 
-## Requirements
+[![Release](https://img.shields.io/github/v/release/YuChen-06/eat_wishtoday?include_prereleases&label=release)](https://github.com/YuChen-06/eat_wishtoday/releases)
+[![License](https://img.shields.io/github/license/YuChen-06/eat_wishtoday)](LICENSE)
+[![Check](https://github.com/YuChen-06/eat_wishtoday/actions/workflows/check.yml/badge.svg)](https://github.com/YuChen-06/eat_wishtoday/actions/workflows/check.yml)
+![Node](https://img.shields.io/badge/node-%E2%89%A524-339933)
 
-- Node.js 24 or newer
-- npm 10 or newer
-- Docker Compose
+<table>
+<tr>
+<td><img src="docs/screenshots/decide.png" width="210" alt="今天吃什么 decision screen"></td>
+<td><img src="docs/screenshots/result.png" width="210" alt="Drawn meal result with price and stall"></td>
+<td><img src="docs/screenshots/explore.png" width="210" alt="Campus menu list with prices"></td>
+</tr>
+<tr>
+<td align="center">Decide</td>
+<td align="center">Result</td>
+<td align="center">Explore</td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/history.png" width="210" alt="Device-local meal history"></td>
+<td><img src="docs/screenshots/settings.png" width="210" alt="Appearance and local data settings"></td>
+<td></td>
+</tr>
+<tr>
+<td align="center">History</td>
+<td align="center">Settings</td>
+<td></td>
+</tr>
+</table>
+
+Screenshots are from the deployed app on December 13, 2026.
+
+## Features
+
+- **Decide** — weighted random meal choice within a campus and optional canteen, unlimited rerolls, daily dish/window exclusions and recent-meal soft weighting.
+- **Explore** — search the campus menu, browse continuous prices and stall locations, and open an offering detail.
+- **Local history** — record a confirmed meal, add a past meal, edit or delete local records. History stays in IndexedDB on the device.
+- **Honest availability** — enabled offerings with unknown supply hours remain eligible; known closures, disabled items and daily exclusions are excluded. Schedules are optional.
+- **Settings** — system/light/dark mode, six accents, three text sizes, plus local history and preference reset.
+- **PWA** — installable, offline catalog, immediate service-worker updates and local data preserved across releases.
+- **Admin** — catalog, prices, media, CSV import/export, announcements, data quality, audit and scoped RBAC via Cloudflare Access or an independent password login.
+
+The student app intentionally has no accounts, favorites, ratings, comments, sharing or cloud sync.
 
 ## Quick start
 
+Requirements: Node.js 24+, npm 10+ and Docker Compose.
+
 ```bash
+git clone https://github.com/YuChen-06/eat_wishtoday.git
+cd eat_wishtoday
 npm ci
-test -f .env || cp .env.example .env
+cp .env.example .env
 ```
 
-Set a local `POSTGRES_PASSWORD` and use the same credentials in `DATABASE_URL` and `TEST_DATABASE_URL`. Then start the development services and initialize the database:
+Set `POSTGRES_PASSWORD` in `.env`, then use the same password in `DATABASE_URL` and `TEST_DATABASE_URL`. Start the database and seed synthetic development data:
 
 ```bash
-docker compose --env-file .env config --quiet
 docker compose --env-file .env up -d --wait
 npm run db:migrate
 npm run db:seed
 npm run dev
 ```
 
-Open the Vite development app at `http://127.0.0.1:5173`. It proxies `/api` to the local Fastify server on port `3001` by default. PostgreSQL binds to loopback only. Compose reuses its named PostgreSQL volume; do not remove it to fix routine startup problems.
+Open <http://127.0.0.1:5173>. The checked-in fixtures are synthetic and do not represent the live campus menu.
 
-If a GUI loads `compose.yaml`, give it the project directory and its `.env`, or select that file in the GUI's Compose environment settings. A GUI launched separately does not inherit variables exported in your terminal. If loading fails with `POSTGRES_PASSWORD` missing, run `config --quiet` as shown above. A GUI action that only starts an existing container uses the environment stored when that container was created.
-
-If this checkout already has a custom Compose project, set `COMPOSE_PROJECT_NAME` in `.env` to that project name before starting services. Keep the password that matches the existing database. Compose project names determine which named volume is used.
-
-For the built, revision-checked preview, use `npm run preview`. It builds, applies incremental migrations, safely replaces only a preview process owned by this checkout, starts API and Web, and checks their runtime identity. Default listener is local. For intentional device testing from other networks, set `PREVIEW_HOST=0.0.0.0` in `.env` before running the preview. This exposes anonymous development content on every host interface; publish no real user data or production secrets there. Port ownership and public reachability still depend on host firewall, NAT, and network policy.
-
-Direct HTTP IP preview is for anonymous browsing. Admin sign-in and PWA validation require `http://localhost:58366` or an HTTPS origin. Admin writes use the exact `BETTER_AUTH_URL` origin. See [production topology and status](docs/deployment-cloudflare.md).
-
-Anonymous browsing needs no school or mail credentials. Decide offers a canteen selector when the campus has multiple canteens. Explore lists the campus menu with search and a canteen filter where applicable. New draws can include enabled offerings with open or unknown supply hours. Known closures exclude an offering from the draw. The Web refreshes displayed prices on foreground return and every five minutes while visible and online. A variable-price offering can show a unit price such as `¥1.48/50克`. See the [Longzihu catalog batch and its publication instructions](docs/data/henau-longzihu-canteen1-floor3-batch-report.md).
-
-When a student first confirms a draw, the app checks the latest menu loaded on the device against the current time, selected scope, and daily exclusions. It rejects an offering that has been removed or is known to be unavailable. The same check works with the saved menu offline and the app reminds students to confirm availability and price at the stall. Students can record an already confirmed choice, add a past meal, and edit or delete local records. Settings holds appearance, text size, history clearing, and dining preference reset. The student MVP omits accounts, favorites, sharing, and cloud sync.
-
-Admin uses Cloudflare Access when `CF_ACCESS_ENABLED=true`: the API verifies the `Cf-Access-Jwt-Assertion` header against the team JWKS, issuer and audience, then maps the verified email to an application admin with a live catalog grant. Create the password account and mapping after migrations:
+For a production-style preview with a production build and service worker:
 
 ```bash
-credential-source | \
-  node apps/api/dist/auth/admin-credential-command.js create OPERATOR_USERNAME
-node scripts/grant-access-admin.mjs operator@example.com OPERATOR_USERNAME
+npm run preview   # http://localhost:58366
 ```
 
-Replace `credential-source` with the command that reads from your password
-manager. The password is read from stdin. Rotate or revoke accounts with the same
-command and see [Admin credential operations](docs/admin-credential-operations.md)
-for deployment details. Password sign-in stays available while
-`ADMIN_PASSWORD_AUTH_ENABLED` is `true`; after real Access login works, set it to
-`false` to remove `/api/admin-auth/*`. The Admin entry is `/admin`.
+## Admin
 
-## Checks
+Build first, then create a password admin (development or another deployment that chooses password login):
 
 ```bash
-git config core.hooksPath .githooks   # once per clone: pre-push runs npm run check
-npm run check
-npm run typecheck
-npm test
-npm run build
-npm run test:e2e
-npm run api:check -w @eat/api
-npm run preview:smoke
+printf '%s\n' "$ADMIN_PASSWORD" | node apps/api/dist/auth/admin-credential-command.js create operator
 ```
 
-Integration/E2E tests create isolated databases and need a PostgreSQL role that can create databases. Playwright Chromium is required. WebKit tests run when its browser is installed; on Ubuntu without root, `scripts/install-webkit-libs.sh` extracts the missing runtime libraries into the Playwright cache. `npm run dev:doctor` checks Node/npm, local environment shape, database/migration health, preview identity, and the exact Admin auth origin without printing secrets.
+For Cloudflare Access, create or map an admin without a password credential:
 
-## API contract
+```bash
+npm run admin:access -- grant operator@example.com Operator --create
+npm run admin:access -- list
+npm run admin:access -- revoke operator@example.com --grants
+```
 
-Fastify route schemas are the source of truth for the public API. `npm run api:spec` regenerates [docs/openapi.json](docs/openapi.json), and `npm run api:check` fails when the checked-in contract is stale; `npm run check` includes that gate. Raw API documentation stays disabled in production unless `API_DOCS_ENABLED=true` is set deliberately.
+Set the Access environment in `.env.deploy` and see [authentication](docs/authentication.md) and [deployment](docs/deployment-cloudflare.md).
 
-## Project docs
+## Architecture
 
-- [Roadmap](ROADMAP.md)
-- [Docs index](docs/README.md)
-- [Architecture](docs/architecture.md)
-- [Decisions](docs/decisions.md)
+```mermaid
+flowchart LR
+  PWA["React PWA / IndexedDB"] --> CF["Cloudflare edge"]
+  Admin["Admin browser"] --> Access["Cloudflare Access"]
+  Access --> CF
+  CF --> N["nginx"]
+  N --> API["Fastify API"]
+  API --> DB[("PostgreSQL")]
+  API --> M["MediaStorage"]
+```
+
+- `apps/web` — React 19, Vite, React Router, Radix primitives, Lucide, IndexedDB via `idb`, Workbox service worker.
+- `apps/api` — Fastify 5, TypeBox route schemas, OpenAPI, RFC 9457 errors, CSV import, media pipeline, audit.
+- `packages/contracts` — shared request/response schemas.
+- `packages/decision-engine` — eligibility, weighted draw and supply-time evaluation shared by Web and API.
+- `packages/db` — Drizzle schema and PostgreSQL migrations.
+- School → Campus → Canteen → Floor → Stall. A Dish is sold through an Offering at a Stall; prices are historical intervals.
+
+Public student requests are unauthenticated. Admin access is scoped by school and catalog grant; Cloudflare Access JWTs are verified server-side with the official JWKS.
+
+## Self-hosting
+
+The repository includes Docker Compose, nginx, PostgreSQL, a Cloudflare Tunnel profile and deployment examples:
+
 - [Docker deployment](docs/deployment-docker.md)
-- [Cloudflare pilot deployment](docs/deployment-cloudflare.md)
-- [Research references](refs/README.md)
+- [Cloudflare Tunnel and Access](docs/deployment-cloudflare.md)
+- [Authentication and admin bootstrap](docs/authentication.md)
+- [API contract](docs/openapi.json) — generated from Fastify schemas
+- [Architecture](docs/architecture.md) and [decisions](docs/decisions.md)
 
-Development and review take place on [GitHub](https://github.com/YuChen-06/eat_wishtoday). See the [contribution guide](CONTRIBUTING.md). This project is MIT licensed. See [LICENSE](LICENSE). It started from https://github.com/Bistu-OSSDT-2026/eat-what-today, whose license notice is retained.
+## Development
+
+```bash
+npm run check          # typecheck, OpenAPI drift, unit tests
+npm test               # unit + PostgreSQL integration tests
+npm run build
+npm run test:e2e       # isolated PostgreSQL + Playwright
+```
+
+GitHub Actions runs the check, production build, PostgreSQL integration suite and core Chromium E2E. See [CONTRIBUTING.md](CONTRIBUTING.md) and [the GitHub workflow](docs/github-workflow.md).
+
+## License and attribution
+
+MIT. This project builds on the original [Bistu-OSSDT-2026/eat-what-today](https://github.com/Bistu-OSSDT-2026/eat-what-today) work; its copyright notice is retained in [LICENSE](LICENSE). Menu photos and reviewed catalog evidence remain in [docs/data](docs/data).

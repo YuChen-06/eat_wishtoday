@@ -23,9 +23,3 @@ repositories:
     license: MIT
     purpose: Vite PWA service-worker lifecycle, update prompts, and offline browser tests
     notes: Research only. Does not provide account isolation, sync, conflict handling, or business authorization.
-  - name: henau-microservice
-    commit: a8ff750581e9a4e2b6570d93b2823d1a39b52ac8
-    branch: dev
-    license: NOASSERTION
-    purpose: School SSO reference — authorize URL, scope, identity fields, and legacy token/userinfo calls
-    notes: Historical internal reference. ThinkPHP 5 campus service app. LICENSE.txt is only the ThinkPHP framework's Apache-2.0 notice; no project-level license was found, so research only, do not copy source. Uses the legacy appid/secret GET access_token/userinfo API; our integration stays on the documented Native Style open_access_token/open_userinfo contract recorded in docs/decisions.md.
