@@ -1,12 +1,17 @@
 {
   "name": "eat-wishtoday",
-  "version": "0.1.0-preview.3",
+  "version": "0.1.0-preview.4",
   "description": "Anonymous campus meal picker with a Fastify API, PostgreSQL and a self-hosted Admin",
   "license": "MIT",
   "author": "YuChen-06",
   "homepage": "https://eat.ychub.xyz/",
-  "repository": {"type": "git", "url": "git+https://github.com/YuChen-06/eat_wishtoday.git"},
-  "bugs": {"url": "https://github.com/YuChen-06/eat_wishtoday/issues"},
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YuChen-06/eat_wishtoday.git"
+  },
+  "bugs": {
+    "url": "https://github.com/YuChen-06/eat_wishtoday/issues"
+  },
   "scripts": {
     "build:packages": "npm run build -w @eat/contracts && npm run build -w @eat/decision-engine && npm run build -w @eat/db",
     "typecheck": "npm run build:packages && npm run typecheck --workspaces --if-present",
@@ -28,7 +33,14 @@
     "preview:smoke": "node --env-file-if-exists=.env scripts/preview-smoke.mjs",
     "dev:doctor": "npm run build:packages --silent && node --env-file-if-exists=.env scripts/dev-doctor.mjs"
   },
-  "keywords": ["campus", "dining", "meal-picker", "pwa", "fastify", "postgresql"],
+  "keywords": [
+    "campus",
+    "dining",
+    "meal-picker",
+    "pwa",
+    "fastify",
+    "postgresql"
+  ],
   "dependencies": {},
   "devDependencies": {
     "typescript": "7.0.2",
@@ -39,7 +51,9 @@
     "@types/node": "22.20.5"
   },
   "private": true,
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "workspaces": [
     "apps/*",
     "packages/*"
