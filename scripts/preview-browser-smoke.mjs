@@ -28,7 +28,7 @@ try {
       });
       page.on('request', request => { if (new URL(request.url()).pathname.startsWith('/api/v1/admin/')) protectedRequests.push(request.method()); });
       await page.goto(origin);
-      await expect(page.getByRole('heading', { name: '下一餐，吃什么？' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: '今天吃什么？' })).toBeVisible();
       await expect(page.getByText('正在更新菜单…', { exact: true })).toHaveCount(0);
       await page.screenshot({ path: `${output}/${width}-${colorScheme}-decide.png`, fullPage: true });
       await page.getByRole('link', { name: '发现', exact: true }).click();

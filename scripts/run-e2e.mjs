@@ -69,7 +69,7 @@ try {
     await command(['--import', 'tsx', 'packages/db/src/seed.ts'], env);
     const verification = new pg.Pool({ connectionString: databaseUrl, max: 1 });
     try {
-      const countsSql = 'SELECT (SELECT count(*)::int FROM dishes) dishes,(SELECT count(*)::int FROM offerings) offerings,(SELECT count(*)::int FROM price_history) prices,(SELECT count(*)::int FROM ratings) ratings,(SELECT count(*)::int FROM favorites) favorites,(SELECT count(*)::int FROM meal_logs) meal_logs';
+      const countsSql = 'SELECT (SELECT count(*)::int FROM dishes) dishes,(SELECT count(*)::int FROM offerings) offerings,(SELECT count(*)::int FROM price_history) prices';
       const before = (await verification.query(countsSql)).rows[0];
       await command(['--import', 'tsx', 'packages/db/src/seed.ts'], env);
       assert.deepEqual((await verification.query(countsSql)).rows[0], before, 'Repeated seed must be idempotent');

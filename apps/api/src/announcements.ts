@@ -22,7 +22,7 @@ const CURSOR_INSTANT=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
 function isCursorInstant(value:unknown){return typeof value==='string'&&CURSOR_INSTANT.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString()===value.slice(0,23)+'Z';}
 function cursorPosition(cursor:string,scope:string,code:string,detail:string){const position=readCursor(cursor,scope);if(!isCursorInstant(position.at)||!isUuid(position.id))throw failure(400,code,detail);return position;}
 
-export function registerContributionRoutes(app:FastifyInstance,db:()=>pg.Pool,user:User,school:()=>Promise<{id:string}>){
+export function registerAnnouncementRoutes(app:FastifyInstance,db:()=>pg.Pool,user:User,school:()=>Promise<{id:string}>){
   app.get('/api/v1/announcements',{schema:{tags:['announcements'],querystring:Type.Object({campusId:Type.Optional(Id)},{additionalProperties:false}),response:{200:Type.Union([Type.Object({id:Id,title:Type.String(),message:Type.String(),dismissible:Type.Boolean(),revision:Type.Integer(),ctaLabel:Type.Union([Type.String(),Type.Null()]),ctaPath:Type.Union([Type.String(),Type.Null()])}),Type.Null()]),...Errors}}},async(request:any)=>{
     const current=await school();
     const {rows}=await db().query(`SELECT id,title,message,dismissible,revision,cta_label AS "ctaLabel",cta_path AS "ctaPath" FROM announcements WHERE school_id=$1 AND enabled AND archived_at IS NULL AND (campus_id IS NULL OR campus_id=$2) AND (starts_at IS NULL OR starts_at<=now()) AND (ends_at IS NULL OR ends_at>now()) ORDER BY (campus_id IS NOT NULL) DESC,updated_at DESC LIMIT 1`,[current.id,request.query.campusId??null]);

@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import type { Pool } from 'pg';
 import { createDb } from './index.js';
-const tables=['schools','campuses','canteens','floors','stalls','dishes','offerings','offering_schedules','availability_exceptions','price_history','users','favorites','ratings','meal_logs','decision_events'] as const;
+const tables=['schools','campuses','canteens','floors','stalls','dishes','offerings','offering_schedules','availability_exceptions','price_history','users','meal_logs'] as const;
 export type SeedFixture=Partial<Record<(typeof tables)[number] | 'schedules' | 'exceptions' | 'prices',Record<string,unknown>[]>>;
 /** Insert deterministic synthetic facts. Existing IDs remain untouched; never truncate a development database. */
 export async function seedFixture(pool:Pool,fixture:SeedFixture) {

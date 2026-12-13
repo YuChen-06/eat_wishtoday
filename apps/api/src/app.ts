@@ -15,7 +15,7 @@ import { createCloudflareAccess, registerAdminAccessRoutes, resolveAdminRequest 
 import { registerAdminRoutes } from "./admin.js";
 import { registerAdminAvailabilityRoutes } from "./admin-availability.js";
 import { registerAdminOperationsRoutes } from "./admin-operations.js";
-import { registerContributionRoutes } from "./contributions.js";
+import { registerAnnouncementRoutes } from "./announcements.js";
 import multipart from "@fastify/multipart";
 import { createMediaStorage } from "./infrastructure/media-storage.js";
 import { registerMediaRoutes } from "./media.js";
@@ -155,7 +155,7 @@ export function createApp(options: Options = {}): FastifyInstance {
     registerAdminAvailabilityRoutes(api, db, user);
     registerAdminOperationsRoutes(api, db, user);
     registerMediaRoutes(api, db, user, mediaStorage, school);
-    registerContributionRoutes(api, db, user, school);
+    registerAnnouncementRoutes(api, db, user, school);
     registerCatalogRoutes(api, db, school);
     if (process.env.NODE_ENV !== "production" || process.env.API_DOCS_ENABLED === "true") {
       api.get("/openapi.json", { schema: { hide: true } }, async (_request: any, reply: any) =>

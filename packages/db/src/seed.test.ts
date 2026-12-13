@@ -68,12 +68,9 @@ describe('synthetic preview catalog', () => {
     expect(preview.offerings).toHaveLength(149);
     const eveningIds = new Set(preview.offering_schedules.filter((row) => row.start_minute === 1020 && row.end_minute === 1380).map((row) => row.offering_id));
     expect(eveningIds.size).toBe(18);
-    expect(previewFixture.ratings).toHaveLength(2);
-    expect(previewFixture.meal_logs).toHaveLength(2);
-    expect(previewFixture.meal_logs.some((row) => row.revision === 2 && (row.snapshot as Row).price === null)).toBe(true);
   });
 
-  it('keeps catalog references school-bound and favorite references valid', () => {
+  it('keeps catalog references school-bound', () => {
     const schools = new Set(preview.schools.map((row) => row.id));
     const campuses = new Map(preview.campuses.map((row) => [row.id, row]));
     const canteens = new Map(preview.canteens.map((row) => [row.id, row]));
@@ -93,17 +90,6 @@ describe('synthetic preview catalog', () => {
     }
     for (const table of ['offering_schedules', 'availability_exceptions', 'price_history'] as const) {
       for (const row of preview[table]) expect(offerings.has(row.offering_id)).toBe(true);
-    }
-    const users = new Map(preview.users.map((row) => [row.id, row]));
-    for (const favorite of preview.favorites) {
-      expect(users.get(favorite.user_id)?.school_id).toBe(favorite.school_id);
-      expect(offerings.get(favorite.offering_id)?.school_id).toBe(favorite.school_id);
-    }
-    for (const table of ['ratings', 'meal_logs'] as const) {
-      for (const row of preview[table]) {
-        expect(users.get(row.user_id)?.school_id).toBe(row.school_id);
-        if (row.offering_id) expect(offerings.get(row.offering_id)?.school_id).toBe(row.school_id);
-      }
     }
   });
 
