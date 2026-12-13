@@ -16,7 +16,6 @@
     "db:generate": "npm run generate -w @eat/db",
     "db:migrate": "node --env-file-if-exists=.env --import tsx packages/db/src/migrate.ts",
     "db:seed": "node --env-file-if-exists=.env --import tsx packages/db/src/seed.ts",
-    "admin:grant": "node --env-file-if-exists=.env scripts/grant-catalog-admin.mjs",
     "ops": "node --env-file-if-exists=.env scripts/ops.mjs",
     "benchmark": "node --env-file-if-exists=.env --import tsx scripts/benchmark-platform.mts",
     "preview": "node scripts/preview.mjs",

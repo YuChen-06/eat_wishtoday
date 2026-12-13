@@ -299,8 +299,7 @@ test.describe('a canteen deep link with an unavailable menu', () => {
   });
 });
 
-test('Admin password sign-in ignores legacy provider availability', async ({ page }) => {
-  await page.route('**/api/v1/auth/providers', route => route.fulfill({ json: { henau: true } }));
+test('Admin password sign-in opens without legacy provider availability', async ({ page }) => {
   await page.goto('/admin?error=state_mismatch');
   await expect(page.getByLabel('用户名')).toBeVisible();
   await expect(page.getByLabel('密码', { exact: true })).toBeVisible();
@@ -325,7 +324,7 @@ test('offline reload opens shell/catalog, draws and records, never caches privat
   }
   await navigation.close();
   await page.evaluate(async () => {
-    await Promise.all(['/api/v1/meal-logs', '/api/v1/ratings/00000000-0000-4000-8000-000000000500/me', '/api/auth/get-session', '/admin', '/api/v1/bootstrap?private-probe=1'].map(path => fetch(path, { headers: { Authorization: 'Bearer invalid' } }).catch(() => null)));
+    await Promise.all(['/api/v1/me', '/api/auth/get-session', '/admin', '/api/v1/bootstrap?private-probe=1'].map(path => fetch(path, { headers: { Authorization: 'Bearer invalid' } }).catch(() => null)));
   });
   await expect.poll(() => page.evaluate(async () => {
     const cache = await caches.open('eat-public-catalog-v1');
@@ -336,7 +335,7 @@ test('offline reload opens shell/catalog, draws and records, never caches privat
     for (const name of await caches.keys()) for (const request of await (await caches.open(name)).keys()) paths.push(new URL(request.url).pathname + new URL(request.url).search);
     return paths;
   });
-  expect(cached.filter(path => /^\/(?:api\/(?:auth|v1\/(?:auth|admin|me|meal-logs|ratings))|admin|auth)(?:\/|$|\?)|private-probe/.test(path))).toEqual([]);
+  expect(cached.filter(path => /^\/(?:api\/(?:auth|v1\/(?:auth|admin|me))|admin|auth)(?:\/|$|\?)|private-probe/.test(path))).toEqual([]);
   await page.getByRole('link', { name: '发现', exact: true }).click();
   await expect.poll(() => page.locator('.offering-card').count()).toBeGreaterThan(2);
   await context.route('**/api/v1/**', route => route.abort('internetdisconnected'));

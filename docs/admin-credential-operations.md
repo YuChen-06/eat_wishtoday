@@ -1,6 +1,6 @@
 # Admin credential operations
 
-Set `ADMIN_AUTH_SECRET` to an independently generated secret of at least 32 characters in the API service's secret store. Set `BETTER_AUTH_URL` to the exact public HTTPS origin with no path or trailing slash, and point `SCHOOL_ID` and `DATABASE_URL` at the deployed school and database. Admin requires these settings and works without `HENAU_ADMIN_SIGN_IN`, `HENAU_CLIENT_ID`, or `HENAU_CLIENT_SECRET`. When using the current Nginx API proxy, pass `ADMIN_AUTH_SECRET` into the API container and configure `TRUSTED_PROXY_IPS` for the actual trusted proxy chain.
+Set `ADMIN_AUTH_SECRET` to an independently generated secret of at least 32 characters in the API service's secret store. Set `BETTER_AUTH_URL` to the exact public HTTPS origin with no path or trailing slash, and point `SCHOOL_ID` and `DATABASE_URL` at the deployed school and database. Admin requires these settings. When using the current Nginx API proxy, pass `ADMIN_AUTH_SECRET` into the API container and configure `TRUSTED_PROXY_IPS` for the actual trusted proxy chain.
 
 After applying existing database migrations, run the built command from a restricted operator shell with `DATABASE_URL` and `SCHOOL_ID` already supplied through the deployment environment. `credential-source` below represents the operator's secret manager command that writes the password to stdout for the pipeline. Keep the command off shell trace, avoid terminal output from the secret source, and store the password in the approved password manager. It must be 16–128 characters and fit on one line.
 

@@ -60,10 +60,8 @@ try {
     const env = {
       ...process.env, DATABASE_URL: databaseUrl, SCHOOL_ID: '00000000-0000-4000-8000-000000000001',
       API_HOST: '127.0.0.1', API_PORT: String(apiPort), E2E_BASE_URL: baseUrl,
-      BETTER_AUTH_URL: baseUrl, AUTH_TRUSTED_ORIGINS: baseUrl,
-      BETTER_AUTH_SECRET: 'isolated-e2e-session-secret-not-for-production', HENAU_ADMIN_SIGN_IN: 'false',
+      BETTER_AUTH_URL: baseUrl,
       ADMIN_AUTH_SECRET: randomBytes(32).toString('hex'),
-      HENAU_CLIENT_ID: '', HENAU_CLIENT_SECRET: '',
     };
     // Runtime stays in development for e2e cookies, but the served bundle must be a production build.
     await commandBin('npm', ['run', 'build'], { ...env, NODE_ENV: 'production' });
