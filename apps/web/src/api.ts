@@ -28,7 +28,7 @@ export async function fetchCampusCatalog(campusId: string, signal?: AbortSignal)
 }
 
 
-export type OfferingDetail = { offering: Offering; ratingSummary: { average:number|null; count:number; distribution:Record<'1'|'2'|'3'|'4'|'5',number> }; mealsLast30Days:number; media:{offering:MediaImage[];dish:MediaImage[];stall:MediaImage[]} };
+export type OfferingDetail = { offering: Offering; media:{offering:MediaImage[];dish:MediaImage[];stall:MediaImage[]} };
 type MediaImage = {id:string;url:string;thumbnailUrl:string;altText:string;width:number;height:number;sortOrder:number;cover:boolean};
 
 export async function fetchOfferingDetail(offeringId:string,signal?:AbortSignal):Promise<OfferingDetail> {

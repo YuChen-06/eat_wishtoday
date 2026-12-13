@@ -4,14 +4,6 @@ import { ProblemSchema } from "@eat/contracts";
 
 const publicRoutes = new Set(["GET /api/v1/runtime", "GET /api/v1/bootstrap", "GET /api/v1/offerings", "GET /api/v1/offerings/:offeringId", "GET /api/v1/media/:mediaId", "GET /api/v1/announcements"]);
 const etagRoutes = new Map([
-  ["GET /api/v1/decision-sessions/:id", [200]],
-  ["GET /api/v1/decision-acceptances/:id", [200]],
-  ["POST /api/v1/decision-sessions", [201]],
-  ["POST /api/v1/decision-sessions/:id/draws", [201]],
-  ["POST /api/v1/decision-sessions/:id/acceptance", [201]],
-  ["POST /api/v1/decision-acceptances/:id/cancel", [200]],
-  ["GET /api/v1/ratings/:offeringId/me", [200]],
-  ["PUT /api/v1/ratings/:offeringId", [200, 201]],
   ["PUT /api/v1/admin/announcements/:id", [200]],
   ["POST /api/v1/admin/announcements", [201]],
   ["POST /api/v1/admin/announcements/:id/archive", [200]],
@@ -29,12 +21,8 @@ function operationId(method: string, url: string) {
 
 function tag(url: string) {
   const section = url.split("/")[3];
-  if (section === "decision-sessions") return "decision";
-  if (section === "meal-logs") return "meals";
   if (section === "admin") return "admin";
-  if (section === "ratings") return "ratings";
   if (section === "media") return "media";
-  if (section === "me") return "profile";
   return "catalog";
 }
 
@@ -71,15 +59,13 @@ export function configureOpenApi(app: FastifyInstance) {
   });
 }
 
-const rateLimitedRoutes = new Set(["post /api/v1/me/submissions", "post /api/v1/me/submissions/{id}/media"]);
-
 // Route schemas spread one shared error map; document only the statuses each kind of route can return.
 function documentsStatus(method: string, pathName: string, status: number) {
   const route = `${method.toUpperCase()} ${pathName.replace(/\{(\w+)\}/g, ":$1")}`;
   const read = method === "get" || method === "head";
   if (status === 401 || status === 403) return !publicRoutes.has(route);
   if (status === 409 || status === 412 || status === 428) return !read;
-  if (status === 429) return rateLimitedRoutes.has(`${method} ${pathName}`);
+  if (status === 429) return false;
   if (status === 503) return pathName.includes("/media");
   return true;
 }

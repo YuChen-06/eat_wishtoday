@@ -9,13 +9,8 @@ import { databaseTargetFingerprint } from "@eat/db";
 import type { Options, Principal } from "./commands.js";
 import { errorProblem, sendProblem } from "./problems.js";
 import { registerCatalogRoutes } from "./catalog.js";
-import { registerDecisionRoutes } from "./decision.js";
-import { registerMealRoutes } from "./meals.js";
-import { registerFavoriteRoutes } from "./favorites.js";
-import { registerRatingRoutes } from "./ratings.js";
 import { registerAdminCatalogImportRoutes } from "./admin-catalog-import.js";
 import { adminWriteOriginAllowed, createAdminAuth, getAdminPrincipal, registerAdminAuthRoutes } from "./auth/admin.js";
-import { registerProfileRoutes } from "./profile.js";
 import { registerAdminRoutes } from "./admin.js";
 import { registerAdminAvailabilityRoutes } from "./admin-availability.js";
 import { registerAdminOperationsRoutes } from "./admin-operations.js";
@@ -73,7 +68,7 @@ export function createApp(options: Options = {}): FastifyInstance {
       openapi: "3.1.0",
       info: { title: "Eat WishToday API", version: "0.1.0" },
       servers: [{ url: "/" }],
-      tags: ["catalog", "decision", "meals", "ratings", "profile", "admin", "media", "submissions", "announcements"].map((name) => ({ name })),
+      tags: ["catalog", "admin", "media", "submissions", "announcements"].map((name) => ({ name })),
       components: {
         securitySchemes: {
           adminSessionCookie: { type: "apiKey", in: "cookie", name: "eat-admin.session_token" },
@@ -138,18 +133,13 @@ export function createApp(options: Options = {}): FastifyInstance {
       startedAt: runtimeStartedAt,
     }));
     registerAdminAuthRoutes(api, adminAuth);
-    registerProfileRoutes(api, { db, user });
     registerAdminRoutes(api, db, user);
     registerAdminCatalogImportRoutes(api, db, user);
     registerAdminAvailabilityRoutes(api, db, user);
     registerAdminOperationsRoutes(api, db, user);
     registerMediaRoutes(api, db, user, mediaStorage, school);
     registerContributionRoutes(api, db, user, mediaStorage, school);
-    registerCatalogRoutes(api, db, school, user);
-    registerDecisionRoutes(api, { db, user });
-    registerMealRoutes(api, { db, user });
-    registerFavoriteRoutes(api, { db, user });
-    registerRatingRoutes(api, { db, user });
+    registerCatalogRoutes(api, db, school);
     if (process.env.NODE_ENV !== "production" || process.env.API_DOCS_ENABLED === "true") {
       api.get("/openapi.json", { schema: { hide: true } }, async (_request: any, reply: any) =>
         reply.send(buildOpenApi(api)),
