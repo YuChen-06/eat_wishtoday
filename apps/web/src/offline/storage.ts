@@ -147,18 +147,32 @@ function database(): Promise<IDBPDatabase<Storage>> {
 }
 
 /**
- * Ask the browser to keep this origin's storage after the first meaningful
- * local write. This is best-effort: it never blocks the write, never asks
- * before the user has saved something, and never promises permanence.
+ * Ask the browser to keep this origin's storage. Callers share one in-flight
+ * request, and a later call may retry after the browser has settled. This is
+ * best-effort: it never blocks a write and never promises permanence.
  */
 let persistenceRequested = false;
-export function requestPersistentStorage(): void {
+let persistenceRequest: Promise<boolean | null> | null = null;
+
+/** Request persistence automatically once, after the first meaningful local write. */
+export function ensurePersistentStorage(): void {
   if (persistenceRequested) return;
   persistenceRequested = true;
+  void requestPersistentStorage();
+}
+
+/** Ask once; returns the browser decision, or null when unsupported. */
+export function requestPersistentStorage(): Promise<boolean | null> {
+  if (persistenceRequest) return persistenceRequest;
   try {
     const storage = typeof navigator === 'undefined' ? undefined : navigator.storage;
-    if (storage && typeof storage.persist === 'function') void storage.persist().catch(() => {});
-  } catch { /* Storage persistence is best-effort. */ }
+    if (!storage || typeof storage.persist !== 'function') return Promise.resolve(null);
+    persistenceRequest = storage.persist().then(
+      granted => granted,
+      () => null,
+    ).finally(() => { persistenceRequest = null; });
+    return persistenceRequest;
+  } catch { return Promise.resolve(null); }
 }
 
 export async function readBootstrap(): Promise<BootstrapResponse|null> { return (await (await database()).get('bootstrap','deployment')) ?? null; }
@@ -200,7 +214,7 @@ export async function acceptLocal(input:{schoolId:string;sessionId:string;offeri
   const value:LocalAcceptance={id:randomUuid(),schoolId:input.schoolId,sessionId:input.sessionId,status:'active',offering:toOfferingSnapshot(input.offering),acceptedAt:new Date().toISOString()};
   await transaction.store.put(value,value.id);
   await transaction.done;
-  requestPersistentStorage();
+  ensurePersistentStorage();
   return value;
 }
 export function acceptanceIsFresh(acceptedAt:string, timezone:string, now:Date|string=new Date()):boolean {
@@ -232,7 +246,7 @@ export async function recordLocalMeal(input:{schoolId:string;acceptanceId:string
   await transaction.objectStore('meals').put(value,key);
   await transaction.objectStore('acceptances').put({...acceptance,status:'fulfilled',fulfilledAt:value.recordedAt},acceptance.id);
   await transaction.done;
-  requestPersistentStorage();
+  ensurePersistentStorage();
   return value;
 }
 export async function recordManualLocalMeal(input:{id:string;schoolId:string;occurredAt:string;snapshot:OfferingSnapshot|ManualMealSnapshot}):Promise<LocalMeal> {
@@ -247,7 +261,7 @@ export async function recordManualLocalMeal(input:{id:string;schoolId:string;occ
   }
   const value:LocalMeal={id:input.id,schoolId:input.schoolId,occurredAt:new Date(input.occurredAt).toISOString(),recordedAt:new Date().toISOString(),provenance:'anonymous-local',source:'manual',syncStatus:'local',snapshot:input.snapshot};
   await Promise.all([transaction.store.put(value,key), transaction.done]);
-  requestPersistentStorage();
+  ensurePersistentStorage();
   return value;
 }
 export async function readHistory(schoolId:string):Promise<LocalMeal[]> {
