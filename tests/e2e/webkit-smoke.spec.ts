@@ -9,7 +9,7 @@ test('critical student shell smoke in WebKit', async ({ baseURL }) => {
   try {
     await page.clock.setFixedTime(new Date('2026-10-12T04:00:00Z'));
     await page.goto(baseURL!);
-    await expect(page.getByRole('heading', { name: '下一餐，吃什么？' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '今天吃什么？' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: '主要导航' })).toBeVisible();
     await expect(page.getByRole('button', { name: '帮我选一餐' })).toBeEnabled();
     const campus = page.getByRole('combobox', { name: '校区' });
