@@ -287,7 +287,7 @@ describe("Stage 03 API vertical slice", () => {
     const docsEnabled = process.env.API_DOCS_ENABLED;
     process.env.NODE_ENV = "production";
     delete process.env.API_DOCS_ENABLED;
-    const productionApp = createApp({ pool, authConfig: null });
+    const productionApp = createApp({ pool });
     try {
       await productionApp.ready();
       expect((await productionApp.inject("/openapi.json")).statusCode).toBe(404);

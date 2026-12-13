@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { Type } from "typebox";
 import { ProblemSchema } from "@eat/contracts";
 
-const publicRoutes = new Set(["GET /api/v1/runtime", "GET /api/v1/bootstrap", "GET /api/v1/offerings", "GET /api/v1/offerings/:offeringId", "GET /api/v1/media/:mediaId", "GET /api/v1/announcements", "GET /api/v1/auth/providers"]);
+const publicRoutes = new Set(["GET /api/v1/runtime", "GET /api/v1/bootstrap", "GET /api/v1/offerings", "GET /api/v1/offerings/:offeringId", "GET /api/v1/media/:mediaId", "GET /api/v1/announcements"]);
 const etagRoutes = new Map([
   ["GET /api/v1/decision-sessions/:id", [200]],
   ["GET /api/v1/decision-acceptances/:id", [200]],
@@ -66,9 +66,7 @@ export function configureOpenApi(app: FastifyInstance) {
       tags: current.tags ?? [tag(route.url)],
       ...(publicRoutes.has(`${method} ${route.url}`)
         ? {}
-        : { security: current.security ?? (route.url.startsWith("/api/v1/admin/")
-          ? [{ adminSessionCookie: [] }, { secureAdminSessionCookie: [] }]
-          : [{ sessionCookie: [] }, { secureSessionCookie: [] }]) }),
+        : { security: current.security ?? [{ adminSessionCookie: [] }, { secureAdminSessionCookie: [] }] }),
     } as typeof route.schema;
   });
 }
