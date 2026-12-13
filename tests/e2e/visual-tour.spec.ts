@@ -17,7 +17,6 @@ const offeringRow = { id: '00000000-0000-4000-8000-000000000060', dishId: '00000
 
 async function adminApp(page: Page) {
   await page.route('**/api/v1/bootstrap', route => route.fulfill({ json: { school: { id: schoolId, name: '测试学校', timezone: 'Asia/Shanghai' }, campuses: [{ id: campusId, name: '北校区' }], catalogRevision: '1' } }));
-  await page.route('**/api/auth/get-session', route => route.fulfill({ json: null }));
   await page.route('**/api/admin-auth/session', route => route.fulfill({ status: 204 }));
   await page.route('**/api/v1/admin/catalog/offerings?**', route => route.fulfill({ json: { items: [offeringRow], nextCursor: null } }));
   await page.route('**/api/v1/admin/data-quality?**', route => route.fulfill({ json: { items: [{ rule: 'offering_no_current_price', resourceType: 'offering', resourceId: '00000000-0000-4000-8000-000000000500', label: '红烧肉 · 家常窗口', reason: '固定价格供应项未设置当前有效价格', severity: 'error' }, { rule: 'stall_no_wayfinding', resourceType: 'stall', resourceId: '00000000-0000-4000-8000-000000000502', label: '家常窗口', reason: '窗口缺少找路照片', severity: 'warning' }], counts: { offering_no_current_price: 1, offering_inactive_parent: 0, offering_no_image: 4, stall_no_wayfinding: 1, dish_without_active_offering: 0 }, nextCursor: null } }));

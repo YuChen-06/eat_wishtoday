@@ -13,7 +13,7 @@ try {
     const context = await browser.newContext({ viewport: { width, height: 844 }, colorScheme, reducedMotion: 'reduce' });
     try {
       const page = await context.newPage();
-      const errors = [], profileRequests = [];
+      const errors = [], protectedRequests = [];
       page.on('pageerror', error => errors.push(error.message));
       page.on('requestfailed', request => {
         if (!request.url().startsWith('https://static.cloudflareinsights.com/')) errors.push(`${request.url()} ${request.failure()?.errorText}`);
@@ -26,7 +26,7 @@ try {
       page.on('console', message => {
         if (message.type() === 'error' && !message.text().startsWith('Failed to load resource:')) errors.push(message.text());
       });
-      page.on('request', request => { if (new URL(request.url()).pathname === '/api/v1/me') profileRequests.push(request.method()); });
+      page.on('request', request => { if (new URL(request.url()).pathname.startsWith('/api/v1/admin/')) protectedRequests.push(request.method()); });
       await page.goto(origin);
       await expect(page.getByRole('heading', { name: '下一餐，吃什么？' })).toBeVisible();
       await expect(page.getByText('正在更新菜单…', { exact: true })).toHaveCount(0);
@@ -52,10 +52,10 @@ try {
       await expect(page.getByRole('link', { name: '我的账号', exact: true })).toHaveCount(0);
       await expect(page.getByRole('button', { name: /登录/ })).toHaveCount(0);
       await page.screenshot({ path: `${output}/${width}-${colorScheme}-appearance.png`, fullPage: true });
-      assert.deepEqual(profileRequests, [], 'Anonymous preview must not request the protected profile');
+      assert.deepEqual(protectedRequests, [], 'Anonymous preview must not request Admin APIs');
       assert.deepEqual(errors, [], 'Clean Chromium must have no application Console errors');
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Preview must not overflow');
-      console.log(JSON.stringify({ origin, width, colorScheme, secureContext: await page.evaluate(() => isSecureContext), errors, profileRequests, screenshots: output }));
+      console.log(JSON.stringify({ origin, width, colorScheme, secureContext: await page.evaluate(() => isSecureContext), errors, protectedRequests, screenshots: output }));
     } finally { await context.close(); }
   }
 } finally { await browser.close(); }

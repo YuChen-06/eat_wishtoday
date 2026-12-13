@@ -324,7 +324,7 @@ test('offline reload opens shell/catalog, draws and records, never caches privat
   }
   await navigation.close();
   await page.evaluate(async () => {
-    await Promise.all(['/api/v1/me', '/api/auth/get-session', '/admin', '/api/v1/bootstrap?private-probe=1'].map(path => fetch(path, { headers: { Authorization: 'Bearer invalid' } }).catch(() => null)));
+    await Promise.all(['/api/v1/admin/audit', '/admin', '/api/v1/bootstrap?private-probe=1'].map(path => fetch(path, { headers: { Authorization: 'Bearer invalid' } }).catch(() => null)));
   });
   await expect.poll(() => page.evaluate(async () => {
     const cache = await caches.open('eat-public-catalog-v1');
@@ -335,7 +335,7 @@ test('offline reload opens shell/catalog, draws and records, never caches privat
     for (const name of await caches.keys()) for (const request of await (await caches.open(name)).keys()) paths.push(new URL(request.url).pathname + new URL(request.url).search);
     return paths;
   });
-  expect(cached.filter(path => /^\/(?:api\/(?:auth|v1\/(?:auth|admin|me))|admin|auth)(?:\/|$|\?)|private-probe/.test(path))).toEqual([]);
+  expect(cached.filter(path => /^\/(?:api\/v1\/admin|admin)(?:\/|$|\?)|private-probe/.test(path))).toEqual([]);
   await page.getByRole('link', { name: '发现', exact: true }).click();
   await expect.poll(() => page.locator('.offering-card').count()).toBeGreaterThan(2);
   await context.route('**/api/v1/**', route => route.abort('internetdisconnected'));
