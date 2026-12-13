@@ -218,7 +218,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(sheet.getByText('¥1.48/50克')).toBeVisible();
       await expect(sheet.getByTestId('accept')).toBeInViewport();
       await expect(sheet.getByTestId('reroll')).toBeInViewport();
-      expect(await sheet.evaluate(node => parseFloat(getComputedStyle(node).paddingBottom))).toBeGreaterThan(34);
+      expect(await sheet.evaluate(node => parseFloat(getComputedStyle(node).paddingBottom))).toBeGreaterThanOrEqual(34);
       await noOverflow(page);
       await page.screenshot({ path: info.outputPath(`sheet-${width}.png`) });
       await page.keyboard.press('Escape');
