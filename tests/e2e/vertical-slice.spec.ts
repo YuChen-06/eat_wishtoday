@@ -57,9 +57,9 @@ test.describe('draw eligibility at night', () => {
   });
 
   for (const change of ['closed', 'removed'] as const) {
-    test(`first acceptance rejects a ${change} offering after catalog refresh`, async ({ page }) => {
+    test(`first acceptance rejects a ${change} offering after catalog refresh`, async ({ page, context }) => {
       let refreshed = false;
-      await page.route('**/api/v1/offerings?*', async route => {
+      await context.route('**/api/v1/offerings?*', async route => {
         const response = await route.fetch();
         const body = await response.json();
         const [offering] = body.items;
@@ -82,9 +82,9 @@ test.describe('draw eligibility at night', () => {
   }
 });
 
-test('a draw rechecks eligibility between availability timer ticks', async ({ page }) => {
+test('a draw rechecks eligibility between availability timer ticks', async ({ page, context }) => {
   await page.clock.setFixedTime(new Date('2026-10-12T04:59:59Z'));
-  await page.route('**/api/v1/offerings?*', async route => {
+  await context.route('**/api/v1/offerings?*', async route => {
     const response = await route.fetch();
     const body = await response.json();
     body.items = body.items.map((item: object) => ({ ...item, schedules: [{ weekday: 1, startMinute: 660, endMinute: 780, overnight: false }], exceptions: [] }));
@@ -98,11 +98,11 @@ test('a draw rechecks eligibility between availability timer ticks', async ({ pa
   await expect(page.getByText('当前时段暂无可选菜品。', { exact: true })).toBeVisible();
 });
 
-test('refreshes prices on foreground return and at the bounded visible interval', async ({ page }) => {
+test('refreshes prices on foreground return and at the bounded visible interval', async ({ page, context }) => {
   await page.clock.install({ time: new Date('2026-10-12T04:00:00Z') });
   let visits = 0;
   let price = '16.01';
-  await page.route('**/api/v1/offerings?*', async route => {
+  await context.route('**/api/v1/offerings?*', async route => {
     visits++;
     const response = await route.fetch();
     const body = await response.json();
@@ -277,10 +277,10 @@ test('Decide deep links survive a same-campus refresh and clear on campus switch
 
 test.describe('a canteen deep link with an unavailable menu', () => {
   test.use({ serviceWorkers: 'block' });
-  test('keeps the selected canteen even when other canteens have candidates', async ({ page }) => {
+  test('keeps the selected canteen even when other canteens have candidates', async ({ page, context }) => {
     const canteenId = '00000000-0000-4000-8000-000000000100';
     const deepLink = `/?from=explore&canteenId=${canteenId}`;
-    await page.route('**/api/v1/offerings?*', async route => {
+    await context.route('**/api/v1/offerings?*', async route => {
       const response = await route.fetch();
       const body = await response.json();
       body.items = body.items.map((item: { canteenId: string }) => item.canteenId === canteenId ? { ...item, schedules: [{ weekday: 1, startMinute: 780, endMinute: 840, overnight: false }], exceptions: [] } : item);
