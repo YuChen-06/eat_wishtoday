@@ -106,7 +106,8 @@ describe("public API vertical slice", () => {
     expect(spec.paths["/api/v1/offerings/{offeringId}"].get.security).toBeUndefined();
     expect(spec.paths["/api/v1/media/{mediaId}"].get.security).toBeUndefined();
     expect(spec.paths["/api/v1/media/{mediaId}"].get.responses["200"].content["image/webp"]).toBeDefined();
-    expect(spec.paths["/api/v1/admin/catalog/{resource}/{id}/media"].post.security).toEqual([{ adminSessionCookie: [] }, { secureAdminSessionCookie: [] }]);
+    expect(spec.paths["/api/v1/admin/catalog/{resource}/{id}/media"].post.security).toEqual([{ cfAccessJwt: [] }, { adminSessionCookie: [] }, { secureAdminSessionCookie: [] }]);
+    expect(spec.components.securitySchemes.cfAccessJwt).toMatchObject({ type: "apiKey", in: "header", name: "Cf-Access-Jwt-Assertion" });
     expect(spec.components.securitySchemes.secureAdminSessionCookie.name).toBe("__Secure-eat-admin.session_token");
     expect(spec.components.securitySchemes.sessionCookie).toBeUndefined();
     expect(spec.paths["/api/v1/me"]).toBeUndefined();

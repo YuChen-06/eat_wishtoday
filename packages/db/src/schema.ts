@@ -50,6 +50,17 @@ export const adminGrants=pgTable('admin_grants',{
  uniqueIndex('admin_grant_live_scope_uq').on(t.userId,t.roleId,t.schoolId,t.scopeKind,sql`coalesce(${t.campusId},'00000000-0000-0000-0000-000000000000'::uuid)`,sql`coalesce(${t.canteenId},'00000000-0000-0000-0000-000000000000'::uuid)`,sql`coalesce(${t.stallId},'00000000-0000-0000-0000-000000000000'::uuid)`).where(sql`${t.revokedAt} IS NULL`),
 ]);
 
+export const adminAccessIdentities=pgTable('admin_access_identities',{
+ email:text('email').primaryKey(),
+ schoolId:uuid('school_id').notNull(),
+ userId:uuid('user_id').notNull(),
+ createdAt:now('created_at'),
+},t=>[
+ foreignKey({columns:[t.schoolId,t.userId],foreignColumns:[users.schoolId,users.id]}),
+ index('admin_access_identities_user_idx').on(t.userId),
+ check('admin_access_identity_email_ck',sql`${t.email}=lower(btrim(${t.email})) AND char_length(${t.email}) BETWEEN 3 AND 320 AND ${t.email} ~ '^[^[:space:]@]+@[^[:space:]@]+$'`),
+]);
+
 export const adminAuditEvents=pgTable('admin_audit_events',{id:id(),schoolId:uuid('school_id').notNull(),actorUserId:uuid('actor_user_id').notNull(),action:text('action').notNull(),resourceType:text('resource_type').notNull(),resourceId:uuid('resource_id').notNull(),campusId:uuid('campus_id'),canteenId:uuid('canteen_id'),stallId:uuid('stall_id'),requestId:text('request_id').notNull(),metadata:jsonb('metadata').default({}).notNull(),occurredAt:now('occurred_at')},t=>[
  foreignKey({columns:[t.schoolId,t.actorUserId],foreignColumns:[users.schoolId,users.id]}),
  foreignKey({columns:[t.schoolId,t.campusId],foreignColumns:[campuses.schoolId,campuses.id]}),

@@ -55,6 +55,11 @@
         "name": "eat-admin.session_token",
         "type": "apiKey"
       },
+      "cfAccessJwt": {
+        "in": "header",
+        "name": "Cf-Access-Jwt-Assertion",
+        "type": "apiKey"
+      },
       "secureAdminSessionCookie": {
         "in": "cookie",
         "name": "__Secure-eat-admin.session_token",
@@ -309,6 +314,9 @@
           }
         },
         "security": [
+          {
+            "cfAccessJwt": []
+          },
           {
             "adminSessionCookie": []
           },
@@ -629,6 +637,9 @@
           }
         },
         "security": [
+          {
+            "cfAccessJwt": []
+          },
           {
             "adminSessionCookie": []
           },
@@ -971,6 +982,9 @@
         },
         "security": [
           {
+            "cfAccessJwt": []
+          },
+          {
             "adminSessionCookie": []
           },
           {
@@ -1215,6 +1229,9 @@
           }
         },
         "security": [
+          {
+            "cfAccessJwt": []
+          },
           {
             "adminSessionCookie": []
           },
@@ -1461,6 +1478,9 @@
         },
         "security": [
           {
+            "cfAccessJwt": []
+          },
+          {
             "adminSessionCookie": []
           },
           {
@@ -1688,6 +1708,9 @@
         },
         "security": [
           {
+            "cfAccessJwt": []
+          },
+          {
             "adminSessionCookie": []
           },
           {
@@ -1858,6 +1881,9 @@
         },
         "security": [
           {
+            "cfAccessJwt": []
+          },
+          {
             "adminSessionCookie": []
           },
           {
@@ -1946,6 +1972,9 @@
           }
         },
         "security": [
+          {
+            "cfAccessJwt": []
+          },
           {
             "adminSessionCookie": []
           },
@@ -2229,6 +2258,9 @@
         },
         "security": [
           {
+            "cfAccessJwt": []
+          },
+          {
             "adminSessionCookie": []
           },
           {
@@ -2317,6 +2349,9 @@
           }
         },
         "security": [
+          {
+            "cfAccessJwt": []
+          },
           {
             "adminSessionCookie": []
           },
@@ -2954,6 +2989,9 @@
         },
         "security": [
           {
+            "cfAccessJwt": []
+          },
+          {
             "adminSessionCookie": []
           },
           {
@@ -3551,6 +3589,9 @@
           }
         },
         "security": [
+          {
+            "cfAccessJwt": []
+          },
           {
             "adminSessionCookie": []
           },
@@ -4214,6 +4255,9 @@
           }
         },
         "security": [
+          {
+            "cfAccessJwt": []
+          },
           {
             "adminSessionCookie": []
           },
@@ -4880,6 +4924,9 @@
         },
         "security": [
           {
+            "cfAccessJwt": []
+          },
+          {
             "adminSessionCookie": []
           },
           {
@@ -5044,6 +5091,9 @@
           }
         },
         "security": [
+          {
+            "cfAccessJwt": []
+          },
           {
             "adminSessionCookie": []
           },
@@ -5255,6 +5305,9 @@
         },
         "security": [
           {
+            "cfAccessJwt": []
+          },
+          {
             "adminSessionCookie": []
           },
           {
@@ -5403,6 +5456,9 @@
           }
         },
         "security": [
+          {
+            "cfAccessJwt": []
+          },
           {
             "adminSessionCookie": []
           },
@@ -5621,6 +5677,9 @@
         },
         "security": [
           {
+            "cfAccessJwt": []
+          },
+          {
             "adminSessionCookie": []
           },
           {
@@ -5810,6 +5869,9 @@
           }
         },
         "security": [
+          {
+            "cfAccessJwt": []
+          },
           {
             "adminSessionCookie": []
           },
@@ -6148,6 +6210,9 @@
         },
         "security": [
           {
+            "cfAccessJwt": []
+          },
+          {
             "adminSessionCookie": []
           },
           {
@@ -6344,6 +6409,9 @@
           }
         },
         "security": [
+          {
+            "cfAccessJwt": []
+          },
           {
             "adminSessionCookie": []
           },
@@ -6595,6 +6663,9 @@
         },
         "security": [
           {
+            "cfAccessJwt": []
+          },
+          {
             "adminSessionCookie": []
           },
           {
@@ -6775,6 +6846,9 @@
           }
         },
         "security": [
+          {
+            "cfAccessJwt": []
+          },
           {
             "adminSessionCookie": []
           },
@@ -6995,6 +7069,9 @@
         },
         "security": [
           {
+            "cfAccessJwt": []
+          },
+          {
             "adminSessionCookie": []
           },
           {
@@ -7191,6 +7268,9 @@
           }
         },
         "security": [
+          {
+            "cfAccessJwt": []
+          },
           {
             "adminSessionCookie": []
           },
@@ -7451,6 +7531,9 @@
         },
         "security": [
           {
+            "cfAccessJwt": []
+          },
+          {
             "adminSessionCookie": []
           },
           {
@@ -7666,6 +7749,9 @@
           }
         },
         "security": [
+          {
+            "cfAccessJwt": []
+          },
           {
             "adminSessionCookie": []
           },

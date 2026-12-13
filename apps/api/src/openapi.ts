@@ -54,7 +54,9 @@ export function configureOpenApi(app: FastifyInstance) {
       tags: current.tags ?? [tag(route.url)],
       ...(publicRoutes.has(`${method} ${route.url}`)
         ? {}
-        : { security: current.security ?? [{ adminSessionCookie: [] }, { secureAdminSessionCookie: [] }] }),
+        : { security: current.security ?? (route.url.startsWith("/api/v1/admin/")
+          ? [{ cfAccessJwt: [] }, { adminSessionCookie: [] }, { secureAdminSessionCookie: [] }]
+          : [{ cfAccessJwt: [] }]) }),
     } as typeof route.schema;
   });
 }
