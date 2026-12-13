@@ -43,7 +43,7 @@ export function DecideScreen(props: CanteenProps & CatalogState & {
 }) {
   const { candidateCount, catalogLoading, catalogError, saving, acceptance } = props;
   return <section className="decide-page" aria-labelledby="decide-title">
-    <div className="page-heading"><h1 id="decide-title">下一餐，吃什么？</h1></div>
+    <div className="page-heading"><h1 id="decide-title">今天吃什么？</h1></div>
     {!!props.canteens.length && <div className="decision-scope">
       {props.canteens.length === 1 ? <p>{props.canteens[0][1]}</p> : <>
         <label htmlFor="decision-canteen">范围</label>

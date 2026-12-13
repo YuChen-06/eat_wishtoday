@@ -5,7 +5,6 @@ import {NetworkFirst,CacheFirst} from 'workbox-strategies';
 import {ExpirationPlugin} from 'workbox-expiration';
 declare const self: ServiceWorkerGlobalScope & {__WB_MANIFEST:Array<{url:string;revision:string|null}>};
 self.addEventListener('install',()=>{ void self.skipWaiting(); });
-self.addEventListener('activate',event=>{ event.waitUntil(self.clients.claim()); });
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
 registerRoute(({request,url})=>{
