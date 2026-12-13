@@ -12,7 +12,9 @@ const offeringId = '00000000-0000-4000-8000-000000000060';
 async function adminApp(page: import('@playwright/test').Page, denied = false, delayCursor = false, adminAccess = true) {
   await page.route('**/api/v1/bootstrap', route => route.fulfill({ json: { school: { id: schoolId, name: '测试学校', timezone: 'Asia/Shanghai' }, campuses: [{ id: campusId, name: '北校区' }], catalogRevision: '1' } }));
   await page.route('**/api/v1/offerings?**', route => route.fulfill({ json: { items: [], nextCursor: null, catalogRevision: '1', generatedAt: new Date().toISOString(), timezone: 'Asia/Shanghai' } }));
-  await page.route('**/api/admin-auth/session', route => adminAccess ? route.fulfill({ status: 204 }) : route.fulfill({ status: 403, json: {} }));
+  await page.route('**/api/admin-access/session', route => adminAccess
+    ? route.fulfill({ status: 204, headers: { 'x-admin-access': 'disabled', 'x-admin-password-auth': 'enabled' } })
+    : route.fulfill({ status: 403, headers: { 'x-admin-access': 'disabled', 'x-admin-password-auth': 'enabled' }, json: {} }));
   await page.route('**/api/v1/admin/data-quality**', route => route.fulfill({json:{items:[{rule:'offering_no_current_price',resourceType:'offering',resourceId:'00000000-0000-4000-8000-000000000500',label:'测试菜品 · 测试窗口',reason:'固定价格供应项未设置当前有效价格',severity:'error'}],counts:{offering_no_current_price:1,offering_inactive_parent:0,offering_no_image:4,stall_no_wayfinding:2,dish_without_active_offering:0},nextCursor:null}}));
   await page.route('**/api/v1/admin/audit**', route => route.fulfill({json:{timezone:'Asia/Shanghai',items:[{id:'00000000-0000-4000-8000-000000000900',occurredAt:'2026-10-10T01:00:00.000Z',actorId:'00000000-0000-4000-8000-000000000901',actorLabel:'管理员',action:'create',resourceType:'campus',resourceId:campusId,requestId:'req-test',metadata:{label:'北校区',changedFields:['name','slug']}}],nextCursor:null}}));
   let current = { ...campus };
@@ -200,6 +202,24 @@ test('catalog list forbidden shows an error banner', async ({ page }) => {
   await expect(page.getByText('没有匹配的校区')).toBeVisible();
 });
 
+test('admin accepts a Cloudflare Access session without showing password sign-in', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await adminApp(page);
+  await page.unroute('**/api/admin-access/session');
+  await page.route('**/api/admin-access/session', route => route.fulfill({
+    status: 204,
+    headers: {
+      'x-admin-access': 'enabled',
+      'x-admin-password-auth': 'disabled',
+      'x-admin-access-logout': 'https://team.cloudflareaccess.com/cdn-cgi/access/logout',
+    },
+  }));
+  await page.goto('/admin/catalog/campuses');
+  await expect(page.getByRole('heading', { name: '校区', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '运营后台登录' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '退出后台' })).toBeVisible();
+});
+
 test('admin access gate rejects an account without adminAccess', async ({ page }) => {
   await adminApp(page, false, false, false);
   await page.goto('/admin');
@@ -379,6 +399,7 @@ test('Admin previews an announcement',async({page},info)=>{
  await adminApp(page);await page.setViewportSize({width:1280,height:900});
  await page.route(url=>url.pathname==='/api/v1/admin/announcements',async route=>route.request().method()==='GET'?route.fulfill({json:{items:[]}}):route.fulfill({status:201,headers:{etag:'"1"'},json:{id:'00000000-0000-4000-8000-000000000099',campusId,title:'一起完善菜单',message:'告诉我们哪里需要改进',enabled:true,startsAt:null,endsAt:null,ctaLabel:'去发现',ctaPath:'/explore',revision:1}}));
  await page.goto('/admin');await page.getByRole('link',{name:'公告',exact:true}).click();await page.getByRole('button',{name:'新建公告'}).click();await page.getByLabel('标题').fill('一起完善菜单');await page.getByLabel('内容').fill('告诉我们哪里需要改进');await page.getByLabel('CTA 文案（可选）').fill('去发现');await page.getByLabel('站内路径（可选）').fill('/explore');await expect(page.getByText('一起完善菜单',{exact:true})).toBeVisible();await page.screenshot({path:info.outputPath('announcement-editor-desktop.png'),fullPage:true,animations:'disabled'});expect(browserErrors).toEqual([]);
+
 });
 
 test('mobile admin navigation exposes every section without horizontal scrolling', async ({ page }) => {

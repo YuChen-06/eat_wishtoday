@@ -39,9 +39,9 @@ New draws and first confirmations check the selected campus and canteen scope, a
 
 Decide accepts a canteen link from Explore when the canteen appears in the selected campus catalog, including when its offerings are currently unavailable. Changing campuses clears the scope. If a live catalog confirms that a linked canteen is absent, Decide clears the query and uses all canteens.
 
-Development preview uses `npm run preview` against a dedicated synthetic database. Preview binds loopback by default. The public deployment targets `https://eat.ychub.xyz` through Cloudflare Tunnel. Admin mutations require the exact `BETTER_AUTH_URL` origin and the production session uses Secure, HttpOnly cookies. Cloudflare Access is an additional entry policy.
+Development preview uses `npm run preview` against a dedicated synthetic database. Preview binds loopback by default. The public deployment targets `https://eat.ychub.xyz` through Cloudflare Tunnel. Admin mutations require the exact `BETTER_AUTH_URL` origin and the production password session uses Secure, HttpOnly cookies. Cloudflare Access is an additional entry policy; when enabled, the API verifies the Access JWT and maps its verified email to an application admin.
 
-Student API JSON requests use `credentials: 'omit'`. Admin uses its own Better Auth password service and cookie namespace, with session and private responses marked `no-store`. Its provisioning command creates a school-bound application user and grant. The API resolves current permission and scope from the application database. See [credential operations](admin-credential-operations.md).
+Student API JSON requests use `credentials: 'omit'`. Admin uses its own access gate and cookie namespace, with session and private responses marked `no-store`. Cloudflare Access takes precedence; password authentication remains an explicit fallback flag during rollout. Its provisioning command creates a school-bound application user and grant, and `scripts/grant-access-admin.mjs` maps an Access email to that user. The API resolves current permission and scope from the application database. See [credential operations](admin-credential-operations.md).
 
 ## API and runtime conventions
 

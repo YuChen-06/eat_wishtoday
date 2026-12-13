@@ -5,6 +5,8 @@ export type Options = {
   pool?: pg.Pool;
   resolvePrincipal?: (request: any) => Principal | null;
   schoolId?: string;
+  cloudflareAccess?: import("./auth/cloudflare-access.js").CloudflareAccess;
+  adminPasswordAuthEnabled?: boolean;
 };
 export const problem = (
   request: any,

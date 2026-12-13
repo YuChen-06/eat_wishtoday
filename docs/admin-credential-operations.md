@@ -17,4 +17,6 @@ node /app/apps/api/dist/auth/admin-credential-command.js revoke OPERATOR_USERNAM
 
 Use `rotate` for a forgotten or exposed password. It changes the hash and invalidates existing sessions together. Use `revoke` to disable password login and invalidate existing sessions. Use `rotate` to restore a revoked account after authorizing recovery. The account and its audit identity are retained. After rotation or recovery, verify that the old session is rejected and the new credential can open `/admin`.
 
+While `ADMIN_PASSWORD_AUTH_ENABLED` is `true` (the default), password Admin remains a fallback during Cloudflare Access rollout. After Access verification works end to end, set it to `false` to remove `/api/admin-auth/*`. A valid Access JWT then becomes the only way into Admin. Existing password accounts and grants remain the source of an application admin identity; map an Access email to one with `node scripts/grant-access-admin.mjs <email> OPERATOR_USERNAME`. See [authentication](authentication.md).
+
 For an exposed `ADMIN_AUTH_SECRET`, replace it in the service's secret store and restart all API processes with the new value. If session tokens may also have been exposed, use `revoke` and then `rotate` for affected Admin usernames to remove old session records before restoring access.

@@ -11,17 +11,27 @@ import { sendProblem } from "../problems.js";
 import { adminIdentityEmail, adminPasswordMaxLength, adminPasswordMinLength, normalizeAdminUsername } from "./admin-credentials.js";
 import { grantExists } from "./permissions.js";
 
+export function configuredAdminOrigin(env = process.env) {
+  const url = env.BETTER_AUTH_URL;
+  if (!url) return null;
+  try {
+    const { origin, protocol, hostname } = new URL(url);
+    const secure = protocol === "https:";
+    return url === origin && (secure || (protocol === "http:" && env.NODE_ENV !== "production" && ["localhost", "127.0.0.1", "[::1]"].includes(hostname))) ? origin : null;
+  } catch {
+    return null;
+  }
+}
+
 export function createAdminAuth(pool: pg.Pool, env = process.env) {
   const secret = env.ADMIN_AUTH_SECRET;
   const url = env.BETTER_AUTH_URL;
   const schoolId = env.SCHOOL_ID;
   if (!secret || !url || !schoolId) return null;
-  if (secret.length < 32) throw new Error("ADMIN_AUTH_SECRET must be at least 32 characters");
-  const { origin, protocol, hostname } = new URL(url);
-  const secure = protocol === "https:";
-  if (url !== origin || (!secure && (protocol !== "http:" || env.NODE_ENV === "production" || !["localhost", "127.0.0.1", "[::1]"].includes(hostname)))) {
-    throw new Error("Admin requires an exact HTTPS BETTER_AUTH_URL origin or loopback HTTP in development");
-  }
+  if (secret.length < 32 || secret === env.BETTER_AUTH_SECRET) throw new Error("ADMIN_AUTH_SECRET must be independent and at least 32 characters");
+  const origin = configuredAdminOrigin(env);
+  if (!origin) throw new Error("Admin requires an exact HTTPS BETTER_AUTH_URL origin or loopback HTTP in development");
+  const secure = new URL(origin).protocol === "https:";
   const auth = betterAuth({
     appName: "Eat WishToday Admin",
     baseURL: origin,
@@ -42,7 +52,7 @@ export function createAdminAuth(pool: pg.Pool, env = process.env) {
   return { auth, pool, origin, schoolId };
 }
 
-type AdminAuth = ReturnType<typeof createAdminAuth>;
+export type AdminAuth = ReturnType<typeof createAdminAuth>;
 const adminAccount = `FROM users u
   JOIN schools s ON s.id=u.school_id
   JOIN auth_user au ON au.id=u.auth_user_id
@@ -68,8 +78,8 @@ export async function getAdminPrincipal(admin: AdminAuth, request: FastifyReques
   return result.rows[0] ?? null;
 }
 
-export function adminWriteOriginAllowed(admin: AdminAuth, request: FastifyRequest) {
-  return admin !== null && request.headers.origin === admin.origin && request.headers["sec-fetch-site"] !== "cross-site";
+export function adminWriteOriginAllowed(origin: string | null, request: FastifyRequest) {
+  return origin !== null && request.headers.origin === origin && request.headers["sec-fetch-site"] !== "cross-site";
 }
 
 export function registerAdminAuthRoutes(app: FastifyInstance, admin: AdminAuth) {
@@ -91,7 +101,7 @@ export function registerAdminAuthRoutes(app: FastifyInstance, admin: AdminAuth) 
     schema: { body: Type.Object({ username: Type.String({ maxLength: 128 }), password: Type.String({ minLength: 1, maxLength: adminPasswordMaxLength }) }, { additionalProperties: false }) },
   }, async (request, reply) => {
     if (!admin) return sendProblem(request, reply, 503, "admin_auth_unavailable");
-    if (!adminWriteOriginAllowed(admin, request)) return sendProblem(request, reply, 403, "forbidden");
+    if (!adminWriteOriginAllowed(admin?.origin ?? null, request)) return sendProblem(request, reply, 403, "forbidden");
     const accountLimit = await limitAccount(request);
     if (!accountLimit.isAllowed && accountLimit.isExceeded) {
       reply.header('Retry-After', accountLimit.ttlInSeconds);
@@ -127,7 +137,7 @@ export function registerAdminAuthRoutes(app: FastifyInstance, admin: AdminAuth) 
 
   app.post("/api/admin-auth/sign-out", async (request, reply) => {
     if (!admin) return sendProblem(request, reply, 503, "admin_auth_unavailable");
-    if (!adminWriteOriginAllowed(admin, request)) return sendProblem(request, reply, 403, "forbidden");
+    if (!adminWriteOriginAllowed(admin?.origin ?? null, request)) return sendProblem(request, reply, 403, "forbidden");
     const session = await adminSession(admin, request);
     if (session) await admin.pool.query("DELETE FROM auth_session WHERE token=$1 AND user_id=$2", [session.session.token, session.user.id]);
     const response = await admin.auth.api.signOut({ asResponse: true, headers: new Headers({ origin: admin.origin }) });

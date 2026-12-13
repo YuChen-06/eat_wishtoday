@@ -19,8 +19,16 @@ unavailable, is historical.
   private ingress stays on `8081`.
 - DNS: proxied CNAME `eat` -> `<tunnel-id>.cfargotunnel.com`.
 - Access app: self-hosted `eat.ychub.xyz/admin`, one-time PIN identity provider,
-  24-hour session, policy allows the authorized operator. The student app and
-  `/api/*` stay public.
+  24-hour session, policy allows the authorized operator. The student app stays
+  public. For API verification, the same application must also cover
+  `/api/admin-access` and `/api/v1/admin`, otherwise the API receives no
+  `Cf-Access-Jwt-Assertion` header and rejects Admin requests when Access is
+  enabled. Do not expose the student JSON endpoints through Access.
+- Admin API authentication: set `CF_ACCESS_ENABLED=true`,
+  `CF_ACCESS_TEAM_DOMAIN`, and `CF_ACCESS_AUD` in the API environment, then map
+  the operator email with `node scripts/grant-access-admin.mjs <email>
+  <admin-username>`. Keep `ADMIN_PASSWORD_AUTH_ENABLED=true` until the Access
+  flow is validated, then set it to `false` to remove `/api/admin-auth/*`.
 - Origin: Docker Compose project `eat-wishtoday` from
   [`compose.deploy.yaml`](../compose.deploy.yaml): PostgreSQL, API on the private
   bridge, nginx Web on `127.0.0.1:18081`. The API trusts only the pinned web
@@ -209,8 +217,9 @@ Access are managed through the dashboard, REST API, or MCP.
 - Cloudflare Access currently names one owner email. Add members before sharing
   the Admin UI.
 - Public sign-in is removed. Anonymous browsing requires no school or mail
-  credentials. Keep the existing `ADMIN_AUTH_SECRET` and `PUBLIC_URL` on
-  upgrade. Cloudflare Access gates the Admin entry, while the application
-  independently authenticates the Admin password session and checks its current
-  catalog grant.
+  credentials. Keep `ADMIN_AUTH_SECRET`, `BETTER_AUTH_URL` and `PUBLIC_URL` on
+  upgrade. Cloudflare Access gates the Admin entry at the edge; when
+  `CF_ACCESS_ENABLED=true` the API independently verifies the Access JWT and maps
+  its email to an application admin. Password Admin remains as the explicit
+  `ADMIN_PASSWORD_AUTH_ENABLED` fallback until the real Access flow is validated.
 - Object storage, off-host backups, and monitoring remain open.

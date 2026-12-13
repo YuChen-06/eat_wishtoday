@@ -10,7 +10,8 @@ import type { Options, Principal } from "./commands.js";
 import { errorProblem, sendProblem } from "./problems.js";
 import { registerCatalogRoutes } from "./catalog.js";
 import { registerAdminCatalogImportRoutes } from "./admin-catalog-import.js";
-import { adminWriteOriginAllowed, createAdminAuth, getAdminPrincipal, registerAdminAuthRoutes } from "./auth/admin.js";
+import { adminWriteOriginAllowed, configuredAdminOrigin, createAdminAuth, registerAdminAuthRoutes } from "./auth/admin.js";
+import { createCloudflareAccess, registerAdminAccessRoutes, resolveAdminRequest } from "./auth/cloudflare-access.js";
 import { registerAdminRoutes } from "./admin.js";
 import { registerAdminAvailabilityRoutes } from "./admin-availability.js";
 import { registerAdminOperationsRoutes } from "./admin-operations.js";
@@ -58,7 +59,12 @@ export function createApp(options: Options = {}): FastifyInstance {
   const runtimeDatabaseTarget = process.env.NODE_ENV === "development" && (options.databaseUrl ?? process.env.DATABASE_URL)
     ? databaseTargetFingerprint(options.databaseUrl ?? process.env.DATABASE_URL!, configuredSchool)
     : null;
-  const adminAuth = pool ? createAdminAuth(pool, { ...process.env, SCHOOL_ID: configuredSchool }) : null;
+  const passwordAuthEnabled = options.adminPasswordAuthEnabled ?? process.env.ADMIN_PASSWORD_AUTH_ENABLED !== "false";
+  const adminAuth = pool && passwordAuthEnabled ? createAdminAuth(pool, { ...process.env, SCHOOL_ID: configuredSchool }) : null;
+  const cloudflareAccess = options.cloudflareAccess ?? createCloudflareAccess(process.env, { passwordAuthEnabled });
+  const adminOrigin = adminAuth?.origin ?? configuredAdminOrigin(process.env);
+  if (cloudflareAccess.enabled && !cloudflareAccess.ready) app.log.error({ reason: cloudflareAccess.reason }, "Cloudflare Access is enabled but misconfigured; Admin requests will be rejected");
+  if (!cloudflareAccess.enabled && !passwordAuthEnabled) app.log.warn("Both Cloudflare Access and Admin password authentication are disabled");
   if (pool && !options.pool)
     app.addHook("onClose", async () => {
       await pool.end();
@@ -71,6 +77,7 @@ export function createApp(options: Options = {}): FastifyInstance {
       tags: ["catalog", "admin", "media", "announcements"].map((name) => ({ name })),
       components: {
         securitySchemes: {
+          cfAccessJwt: { type: "apiKey", in: "header", name: "Cf-Access-Jwt-Assertion" },
           adminSessionCookie: { type: "apiKey", in: "cookie", name: "eat-admin.session_token" },
           secureAdminSessionCookie: { type: "apiKey", in: "cookie", name: "__Secure-eat-admin.session_token" },
         },
@@ -101,19 +108,28 @@ export function createApp(options: Options = {}): FastifyInstance {
     if (!result.rowCount) throw new Error("No enabled school");
     return result.rows[0];
   };
-  const user = async (request: any, reply: any): Promise<Principal | null> => {
-    const testPrincipal = principal(request);
-    if (testPrincipal) return testPrincipal;
-    const admin = await getAdminPrincipal(adminAuth, request);
-    if (admin?.authorized) {
-      if (!["GET", "HEAD", "OPTIONS"].includes(request.method) && !adminWriteOriginAllowed(adminAuth, request)) {
+  const userResolutions = new WeakMap<object, Promise<Principal | null>>();
+  const user = (request: any, reply: any): Promise<Principal | null> => {
+    const existing = userResolutions.get(request);
+    if (existing) return existing;
+    const resolution = (async (): Promise<Principal | null> => {
+      const testPrincipal = principal(request);
+      if (testPrincipal) return testPrincipal;
+      const admin = await resolveAdminRequest({ access: cloudflareAccess, adminAuth, pool, schoolId: configuredSchool, request });
+      if (admin.status === "unavailable") request.log.error({ source: admin.source, reason: admin.reason }, "Admin authentication is unavailable");
+      else if (admin.reason) request.log.warn({ source: admin.source, reason: admin.reason }, "Admin authentication rejected");
+      if (admin.status !== "ok" || !admin.principal) {
+        sendProblem(request, reply, admin.status === "forbidden" ? 403 : 401, admin.status === "forbidden" ? "forbidden" : "unauthenticated");
+        return null;
+      }
+      if (!["GET", "HEAD", "OPTIONS"].includes(request.method) && !adminWriteOriginAllowed(adminOrigin, request)) {
         sendProblem(request, reply, 403, "forbidden");
         return null;
       }
-      return admin;
-    }
-    sendProblem(request, reply, admin ? 403 : 401, admin ? "forbidden" : "unauthenticated");
-    return null;
+      return admin.principal;
+    })();
+    userResolutions.set(request, resolution);
+    return resolution;
   };
   app.register(async (api) => {
     api.get("/api/v1/runtime", {
@@ -132,7 +148,8 @@ export function createApp(options: Options = {}): FastifyInstance {
       databaseTarget: runtimeDatabaseTarget,
       startedAt: runtimeStartedAt,
     }));
-    registerAdminAuthRoutes(api, adminAuth);
+    registerAdminAccessRoutes(api, { access: cloudflareAccess, adminAuth, passwordAuthEnabled, pool, schoolId: configuredSchool });
+    if (passwordAuthEnabled) registerAdminAuthRoutes(api, adminAuth);
     registerAdminRoutes(api, db, user);
     registerAdminCatalogImportRoutes(api, db, user);
     registerAdminAvailabilityRoutes(api, db, user);
