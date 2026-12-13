@@ -36,7 +36,7 @@ Screenshots from the live app on December 13, 2026.
 - **Local history**: record a confirmed meal or add one you ate earlier, then edit or delete it. History stays in IndexedDB on the device and can be exported as JSON and imported again.
 - **Settings**: system, light or dark appearance, six accents, three text sizes, and clearing of local history, dining preferences and rebuildable caches.
 - **Installable PWA**: add it to the home screen, browse cached menus offline, and keep local data across app updates.
-- **Admin**: manage campuses, canteens, floors, stalls, dishes, prices and media, with CSV import/export, announcements, data-quality checks and audit. Sign in through Cloudflare Access or an independent password, scoped by school.
+- **Admin**: manage campuses, canteens, floors, stalls, dishes, prices and media, with CSV import/export, announcements, data-quality checks and audit. Sign in through Cloudflare Access or an independent password, scoped by school. Production Admin operations are deferred; the authentication and authorization code remains.
 
 The student app has no accounts, favorites, ratings, comments, sharing or cloud sync.
 
@@ -68,7 +68,7 @@ For a production build with a service worker:
 npm run preview   # http://localhost:58366
 ```
 
-To use the Admin for the first time, build and then create a password admin:
+To use the Admin for the first time, build and then create a password admin. Production Admin operations are currently deferred; the flow below remains for self-hosted deployments:
 
 ```bash
 printf '%s\n' "$ADMIN_PASSWORD" | node apps/api/dist/auth/admin-credential-command.js create operator

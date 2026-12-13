@@ -4,6 +4,8 @@ Students use the app anonymously. They can browse the menu, draw a meal, record 
 
 There is no student sign-in provider. The former HENAU OAuth integration, student session cookie and `/api/v1/auth/providers` route are removed. Historical `auth_*`, profile, favorite, rating and meal rows remain in PostgreSQL but are not exposed through a student API.
 
+Production Admin operations are deferred for `0.1.0`. The implementation below remains in place, but no operator is mapped, the Access application is not extended to the Admin API paths, and password authentication stays enabled. Treat this as a deferred rollout, not a validated Access deployment.
+
 ## Admin access
 
 Cloudflare Access protects the Admin entry at the edge. The same self-hosted application must cover `/admin`, `/api/admin-access/*` and `/api/v1/admin/*`; the student app and public `/api/*` stay outside Access. Edge email headers never establish application identity.

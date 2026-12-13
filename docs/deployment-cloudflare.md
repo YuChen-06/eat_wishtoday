@@ -4,7 +4,8 @@ Public pilot: <https://eat.ychub.xyz> (Cloudflare proxied, standard HTTPS).
 Admin UI: <https://eat.ychub.xyz/admin> behind Cloudflare Access. The Tunnel,
 ingress, database and catalog are live; the public Web/API revision matches the
 deployed `main` build. The December 8, 2026 outage, when the Tunnel had zero
-connections, is historical.
+connections, is historical. Admin operations are deferred for `0.1.0`; the edge
+application covers `/admin` only and the API paths remain outside Access.
 
 ## Topology
 
