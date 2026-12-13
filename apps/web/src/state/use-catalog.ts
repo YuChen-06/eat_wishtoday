@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Offering } from '@eat/contracts';
 import { fetchCampusCatalog } from '../api';
-import { readCatalog, writeCatalog } from '../offline/storage';
+import { readCatalog, storageFailureMessage, writeCatalog } from '../offline/storage';
 
 type CatalogSource = 'network' | 'cache' | 'none';
 
@@ -51,8 +51,8 @@ export function useCatalog({ schoolId, campusId, onNotice }: Options) {
       setScope(key); setCatalogLoading(true); setCatalogError(null); setStorageError('');
       if (switchingScope) { loadedScope.current = ''; setOfferings(emptyOfferings); setCatalogSource('none'); setCachedAt(null); }
       try {
-        const cached = await readCatalog(schoolId, campusId).catch(() => {
-          if (!signal.aborted) setStorageError('无法读取本机菜单缓存。');
+        const cached = await readCatalog(schoolId, campusId).catch((failure: unknown) => {
+          if (!signal.aborted) setStorageError(storageFailureMessage(failure, '无法读取本机菜单缓存。'));
           return null;
         });
         if (signal.aborted) return;
@@ -62,6 +62,9 @@ export function useCatalog({ schoolId, campusId, onNotice }: Options) {
           const live = await fetchCampusCatalog(campusId, signal);
           if (signal.aborted) return;
           const fromCache = live.fromCache || !navigator.onLine;
+          // A cached Workbox page is never written back to IDB or labeled as network:
+          // a paginated pass with changing revisions already fails in fetchCampusCatalog,
+          // so a snapshot only ever comes from one complete live revision.
           if (fromCache && cached) { setCatalogSource('cache'); return; }
           const stamp = live.generatedAt;
           loadedScope.current = key;
@@ -69,7 +72,7 @@ export function useCatalog({ schoolId, campusId, onNotice }: Options) {
           if (!fromCache) {
             if (cached && cached.catalogRevision !== live.catalogRevision) onNotice?.('菜单已更新。');
             await writeCatalog({ schoolId, campusId, offerings: live.items, cachedAt: stamp, catalogRevision: live.catalogRevision, timezone: live.timezone, nextCursor: null })
-              .catch(() => { if (!signal.aborted) setStorageError('无法保存离线菜单。'); });
+              .catch((failure: unknown) => { if (!signal.aborted) setStorageError(storageFailureMessage(failure, '无法保存离线菜单。')); });
           }
         } catch (failure) {
           if (signal.aborted) return;

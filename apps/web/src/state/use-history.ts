@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { changeLocalMeal, clearLocalHistory, isLocalHistoryMeal, readHistory, recordLocalMeal, recordManualLocalMeal, type LocalAcceptance, type ManualMealSnapshot } from '../offline/storage';
+import { changeLocalMeal, clearLocalHistory, isLocalHistoryMeal, isQuotaExceededError, readHistory, recordLocalMeal, recordManualLocalMeal, type LocalAcceptance, type ManualMealSnapshot } from '../offline/storage';
 import { localHistoryEntry, type HistoryEntry } from '../ProductScreens';
 import type { ManualMealEntry } from '../ManualMealDialog';
 
@@ -26,15 +26,26 @@ export function useHistory(schoolId: string | undefined, onNotice: (message: str
     setHistory(current => [entry, ...current.filter(meal => meal.id !== entry.id)].sort((first, second) => second.occurredAt.localeCompare(first.occurredAt)));
   }
 
+  // Quota errors cannot be fixed automatically. Tell the user what frees space
+  // (clearing local history in Settings) while the caller still sees a failure.
+  function reportStorageFull(failure: unknown) {
+    if (isQuotaExceededError(failure)) onNotice('本机存储空间不足，请清理浏览器数据后重试。');
+  }
+
   async function saveManualMeal(entry: ManualMealEntry, editing?: HistoryEntry) {
     if (!schoolId) throw new Error('Missing school');
     const snapshot = entry.offering ?? { schoolId, offering: null, label: entry.label, price: entry.price, currency: entry.currency } satisfies ManualMealSnapshot;
-    if (editing) {
-      await changeLocalMeal(schoolId, editing.id, { occurredAt: entry.occurredAt, snapshot });
-      saveEntry({ ...entry, id: editing.id });
-    } else {
-      const saved = await recordManualLocalMeal({ id: entry.id, schoolId, occurredAt: entry.occurredAt, snapshot });
-      saveEntry(localHistoryEntry(saved));
+    try {
+      if (editing) {
+        await changeLocalMeal(schoolId, editing.id, { occurredAt: entry.occurredAt, snapshot });
+        saveEntry({ ...entry, id: editing.id });
+      } else {
+        const saved = await recordManualLocalMeal({ id: entry.id, schoolId, occurredAt: entry.occurredAt, snapshot });
+        saveEntry(localHistoryEntry(saved));
+      }
+    } catch (failure) {
+      reportStorageFull(failure);
+      throw failure;
     }
     onNotice(editing ? '用餐记录已更新。' : '用餐记录已保存。');
   }
@@ -55,8 +66,13 @@ export function useHistory(schoolId: string | undefined, onNotice: (message: str
 
   async function recordAcceptedMeal(acceptance: LocalAcceptance) {
     if (!schoolId) throw new Error('Missing school');
-    const saved = await recordLocalMeal({ schoolId, acceptanceId: acceptance.id, offering: acceptance.offering, occurredAt: new Date().toISOString() });
-    saveEntry(localHistoryEntry(saved));
+    try {
+      const saved = await recordLocalMeal({ schoolId, acceptanceId: acceptance.id, offering: acceptance.offering, occurredAt: new Date().toISOString() });
+      saveEntry(localHistoryEntry(saved));
+    } catch (failure) {
+      reportStorageFull(failure);
+      throw failure;
+    }
   }
 
   return { history, historyError, historyLoading, retryHistory: () => setRetry(value => value + 1), saveManualMeal, deleteMeal, clearHistory, recordAcceptedMeal };
