@@ -9,7 +9,11 @@ type Props = {
   campusId: string;
   onCampusChange: (campusId: string) => void;
 };
-const destinations = [{ to: '/', label: '决定', Icon: Utensils }, { to: '/explore', label: '发现', Icon: Search }, { to: '/history', label: '历史', Icon: History }];
+const destinations = [
+  { to: '/', label: '决定', Icon: Utensils },
+  { to: '/explore', label: '发现', Icon: Search },
+  { to: '/history', label: '历史', Icon: History },
+];
 
 export function AppShell({ children, campuses, campusId, onCampusChange }: Props) {
   return <div className="app-shell">
@@ -18,10 +22,15 @@ export function AppShell({ children, campuses, campusId, onCampusChange }: Props
       <NavLink to="/" className="brand" aria-label="今天吃什么首页">今天吃什么</NavLink>
       {!!campuses.length && <div className="campus-bar"><MapPin size={18} aria-hidden="true"/>{campuses.length === 1 ? <span>{campuses[0].name}</span> : <SelectField label="校区" value={campusId} onValueChange={onCampusChange} options={campuses.map(campus => ({ value: campus.id, label: campus.name }))}/>}</div>}
       <div className="header-links">
-        <NavLink to="/settings" className="settings-action" aria-label="设置"><Settings2 size={22} aria-hidden="true"/></NavLink>
+        <NavLink to="/settings" className="settings-action" aria-label="设置"><Settings2 size={20} aria-hidden="true"/></NavLink>
       </div>
     </header>
     <main id="main" tabIndex={-1}>{children}</main>
-    <nav className="bottom-navigation" aria-label="主要导航">{destinations.map(({ to, label, Icon }) => <NavLink to={to} end={to === '/'} key={to}><span className="navigation-icon" aria-hidden="true"><Icon size={24}/></span><span>{label}</span></NavLink>)}</nav>
+    <nav className="bottom-navigation" aria-label="主要导航">
+      {destinations.map(({ to, label, Icon }) => <NavLink to={to} end={to === '/'} key={to}>
+        <span className="navigation-icon" aria-hidden="true"><Icon size={24}/></span>
+        <span>{label}</span>
+      </NavLink>)}
+    </nav>
   </div>;
 }

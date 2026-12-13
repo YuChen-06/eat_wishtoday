@@ -185,6 +185,8 @@ test('representative appearance screenshots cover mobile and desktop variants', 
 });
 
 test('all accent and appearance pairs preserve computed WCAG contrast', async ({ page }, info) => {
+  // Colour transitions would report mid-interpolation values while the probe switches themes.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/settings');
   await expect(page.locator('.accent-swatch')).toHaveCount(accentIds.length);
   await page.evaluate(() => {
@@ -263,8 +265,6 @@ test('all accent and appearance pairs preserve computed WCAG contrast', async ({
       measure('selected navigation label', getComputedStyle(navItem).color, effectiveBackground(navItem), 4.5);
       const markerStyle = getComputedStyle(navMarker);
       measure('selected navigation icon', markerStyle.color, effectiveBackground(navMarker), 3);
-      measure('selected navigation edge / outside', markerStyle.borderTopColor, effectiveBackground(navItem), 3);
-      measure('selected navigation edge / inside', markerStyle.borderTopColor, effectiveBackground(navMarker), 3);
       for (const state of ['hover', 'selected']) {
         const row = element(`[data-row="${state}"]`);
         const archived = row.querySelector('.admin-status')!;

@@ -30,13 +30,31 @@ for (const width of [320, 390, 430, 768, 1280]) for (const colorScheme of ['ligh
     const navigation = page.getByRole('navigation', { name: '主要导航' });
     await expect(navigation.getByRole('link')).toHaveCount(3);
     const selected = navigation.getByRole('link', { name: '决定', exact: true });
+    const unselected = navigation.getByRole('link', { name: '发现', exact: true });
     await expect(selected).toHaveAttribute('aria-current', 'page');
-    await expect(selected).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(unselected).not.toHaveAttribute('aria-current', 'page');
+    // Selection is carried by icon and label colour, never by a pill or outline around the icon.
+    await expect(unselected).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    if (width < 960) await expect(selected).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    else expect(await selected.evaluate(node => getComputedStyle(node).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+    await expect(selected).toHaveCSS('border-top-width', '0px');
     const marker = selected.locator('.navigation-icon');
-    await expect(marker).toHaveCSS('border-top-style', 'solid');
+    await expect(marker).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    const markerEdges = await marker.evaluate(node => {
+      const style = getComputedStyle(node);
+      return [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth];
+    });
+    expect(markerEdges).toEqual(['0px', '0px', '0px', '0px']);
+    expect(await marker.evaluate(node => getComputedStyle(node).borderTopLeftRadius)).toBe('0px');
     const markerBox = (await marker.boundingBox())!;
-    const selectedBox = (await selected.boundingBox())!;
-    expect(markerBox.width * markerBox.height).toBeLessThan(selectedBox.width * selectedBox.height / 2);
+    const unselectedMarkerBox = (await unselected.locator('.navigation-icon').boundingBox())!;
+    expect(markerBox.width).toBe(unselectedMarkerBox.width);
+    expect(markerBox.height).toBe(unselectedMarkerBox.height);
+    // Phone tabs sit in one row, so the icon box must not move when selected.
+    if (width < 960) expect(markerBox.y).toBe(unselectedMarkerBox.y);
+    const selectedColors = await Promise.all([selected, unselected].map(link => link.evaluate(node => getComputedStyle(node).color)));
+    expect(selectedColors[0]).not.toBe(selectedColors[1]);
+    expect(await selected.evaluate(node => getComputedStyle(node).fontWeight)).toBe(await unselected.evaluate(node => getComputedStyle(node).fontWeight));
     for (const link of await navigation.getByRole('link').all()) {
       const box = await link.boundingBox();
       expect(box!.height).toBeGreaterThanOrEqual(44);
@@ -82,6 +100,49 @@ for (const width of [320, 390, 430, 768, 1280]) for (const colorScheme of ['ligh
     expect(privateRequests).toEqual([]);
   });
 }
+
+test('selected navigation uses a short colour transition and stops moving with reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'light' });
+  await page.goto('/');
+  const link = page.getByRole('navigation', { name: '主要导航' }).getByRole('link', { name: '决定', exact: true });
+  const style = await link.evaluate(node => {
+    const css = getComputedStyle(node);
+    return { duration: css.transitionDuration, property: css.transitionProperty, transform: css.transform };
+  });
+  expect(style.property).toContain('color');
+  expect(style.duration).toBe('0.16s');
+  expect(style.transform).toBe('none');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => link.evaluate(node => getComputedStyle(node).transitionDuration)).toBe('0s');
+});
+
+test('tab links keep their selected state across deep links, browser back and fast switching', async ({ page }) => {
+  await page.goto('/history');
+  const navigation = page.getByRole('navigation', { name: '主要导航' });
+  const tab = (name: string) => navigation.getByRole('link', { name, exact: true });
+  await expect(tab('历史')).toHaveAttribute('aria-current', 'page');
+  await tab('发现').click();
+  await expect(page).toHaveURL(/\/explore$/);
+  await expect(tab('发现')).toHaveAttribute('aria-current', 'page');
+  await page.goBack();
+  await expect(page).toHaveURL(/\/history$/);
+  await expect(tab('历史')).toHaveAttribute('aria-current', 'page');
+  for (const [name, url] of [['决定', /\/$/], ['发现', /\/explore$/], ['历史', /\/history$/], ['决定', /\/$/]] as const) {
+    await tab(name).click();
+    await expect(page).toHaveURL(url);
+  }
+  await expect(navigation.getByRole('link')).toHaveCount(3);
+  await expect(tab('决定')).toHaveAttribute('aria-current', 'page');
+  await expect(tab('历史')).not.toHaveAttribute('aria-current', 'page');
+  // The fixed bar stays reachable after scrolling a long list.
+  await tab('发现').click();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const bar = (await navigation.boundingBox())!;
+  expect(Math.round(bar.y + bar.height)).toBeGreaterThanOrEqual(840);
+  await tab('历史').click();
+  await expect(page).toHaveURL(/\/history$/);
+  await expect(tab('历史')).toHaveAttribute('aria-current', 'page');
+});
 
 test.describe('intercepted visual states', () => {
   // SW intercepts cannot be overridden by page.route; offline integration stays in vertical-slice.spec.ts.
@@ -259,7 +320,7 @@ test('student navigation never attempts authentication even with a stale cookie'
   await page.locator('.offering-card').first().getByRole('link').click();
   await expect(page.locator('.offering-detail')).toBeVisible();
   await page.getByRole('link', { name: '设置', exact: true }).click();
-  await expect(page.getByRole('heading', { name: '数据与存储' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '用餐记录' })).toBeVisible();
   await page.getByRole('link', { name: '历史', exact: true }).click();
   await expect(page.getByText('用餐记录仅保存在此设备。')).toBeVisible();
   expect(privateRequests).toEqual([]);
