@@ -25,7 +25,7 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --color-bg: var(--canvas-dark); --color-surface: #232729; --color-surface-raised: #303537; --color-surface-container: #2a2f31;
-  --color-text: #eff2f1; --color-text-secondary: #b7c0bd; --color-border: #3b4243; --color-divider: #343a3b; --color-control-border: #6f7b77;
+  --color-text: #eff2f1; --color-text-secondary: #b7c0bd; --color-border: #3b4243; --color-divider: #343a3b; --color-control-border: #879390;
   --color-danger: #ffb0a9; --color-danger-container: #482825;
   --color-warning: #f7d798; --color-warning-container: #44371c; --color-success: #9cdbb5; --color-success-container: #203d2d;
   --color-scrim: rgb(0 0 0 / 60%);
@@ -234,7 +234,8 @@ input[type=checkbox] { width: 20px; height: 20px; min-height: 20px; accent-color
 .sheet-close { position: absolute; top: var(--space-2); right: var(--space-2); width: 44px; height: 44px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text); font-size: 24px; }
 .result-utility-actions { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-2); }
 .dialog-actions { display: grid; gap: var(--space-2); margin-top: var(--space-4); }
-.result-utility-actions .text-button { margin-left: auto; font-weight: 500; text-decoration: none; }
+.result-utility-actions .text-button { margin-left: auto; font-weight: 500; text-decoration: none; color: var(--color-text-secondary); }
+.result-drawer .result-utility-actions .action-menu-trigger { border: 0; background: transparent; color: var(--color-text-secondary); }
 .result-utility-actions .text-button:hover { text-decoration: underline; }
 .result-sheet .action-menu-trigger { width: 44px; height: 44px; border-radius: var(--radius-sm); }
 .result-sheet .action-menu-content [role="menuitem"] { min-height: 44px; }
