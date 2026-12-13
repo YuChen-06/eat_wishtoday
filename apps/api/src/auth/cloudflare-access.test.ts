@@ -62,6 +62,8 @@ describe("Cloudflare Access verification", () => {
       { ...env, CF_ACCESS_TEAM_DOMAIN: "team cloudflareaccess com" },
       { ...env, CF_ACCESS_AUD: "not a valid audience" },
       { ...env, CF_ACCESS_JWKS_URL: "file:///tmp/jwks.json" },
+      { ...env, NODE_ENV: "production", CF_ACCESS_JWKS_URL: "https://attacker.example/certs" },
+      { ...env, NODE_ENV: "production", CF_ACCESS_JWKS_URL: "http://team.cloudflareaccess.com/cdn-cgi/access/certs" },
     ]) {
       const brokenAccess = createCloudflareAccess(broken, { jwks, passwordAuthEnabled: true });
       expect(brokenAccess.enabled).toBe(true);
@@ -72,7 +74,12 @@ describe("Cloudflare Access verification", () => {
     expect(createCloudflareAccess({ ...env, CF_ACCESS_ENABLED: "false" }, { jwks }).enabled).toBe(false);
   });
 
-  it("accepts an explicit JWKS URL override", () => {
+  it("accepts the official JWKS URL in production and rejects any other override", () => {
+    const official = `https://${teamDomain}/cdn-cgi/access/certs`;
+    expect(createCloudflareAccess({ ...env, NODE_ENV: "production", CF_ACCESS_JWKS_URL: official }, { jwks })).toMatchObject({ ready: true });
+  });
+
+  it("accepts an explicit JWKS URL override outside production", () => {
     const configured = createCloudflareAccess({ ...env, CF_ACCESS_JWKS_URL: "http://127.0.0.1:8787/certs" }, { jwks });
     expect(configured).toMatchObject({
       enabled: true,

@@ -26,6 +26,7 @@ COPY --from=build /app/packages/db/package.json ./packages/db/package.json
 COPY --from=build /app/packages/db/dist ./packages/db/dist
 COPY --from=build /app/packages/db/migrations ./packages/db/migrations
 COPY --from=build /app/fixtures ./fixtures
+COPY --from=build /app/scripts/grant-access-admin.mjs ./scripts/grant-access-admin.mjs
 COPY --from=build /app/packages/decision-engine/package.json ./packages/decision-engine/package.json
 COPY --from=build /app/packages/decision-engine/dist ./packages/decision-engine/dist
 COPY docker/api-entrypoint.sh /usr/local/bin/api-entrypoint
