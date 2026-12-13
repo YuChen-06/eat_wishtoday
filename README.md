@@ -35,7 +35,7 @@ If this checkout already has a custom Compose project, set `COMPOSE_PROJECT_NAME
 
 For the built, revision-checked preview, use `npm run preview`. It builds, applies incremental migrations, safely replaces only a preview process owned by this checkout, starts API and Web, and checks their runtime identity. Default listener is local. For intentional device testing from other networks, set `PREVIEW_HOST=0.0.0.0` in `.env` before running the preview. This exposes anonymous development content on every host interface; publish no real user data or production secrets there. Port ownership and public reachability still depend on host firewall, NAT, and network policy.
 
-Direct HTTP IP preview is for anonymous browsing. Credential login and PWA validation require `http://localhost:58366` or an HTTPS origin. Admin sign-in and writes use the exact `BETTER_AUTH_URL` origin. `AUTH_TRUSTED_ORIGINS` configures legacy HENAU sessions. See [production topology and status](docs/deployment-cloudflare.md).
+Direct HTTP IP preview is for anonymous browsing. Admin sign-in and PWA validation require `http://localhost:58366` or an HTTPS origin. Admin writes use the exact `BETTER_AUTH_URL` origin. See [production topology and status](docs/deployment-cloudflare.md).
 
 Anonymous browsing needs no school or mail credentials. Decide offers a canteen selector when the campus has multiple canteens. Explore lists the campus menu with search and a canteen filter where applicable. New draws can include enabled offerings with open or unknown supply hours. Known closures exclude an offering from the draw. The Web refreshes displayed prices on foreground return and every five minutes while visible and online. A variable-price offering can show a unit price such as `¥1.48/50克`. See the [Longzihu catalog batch and its publication instructions](docs/data/henau-longzihu-canteen1-floor3-batch-report.md).
 
@@ -67,7 +67,7 @@ npm run api:check -w @eat/api
 npm run preview:smoke
 ```
 
-Integration/E2E tests create isolated databases and need a PostgreSQL role that can create databases. Playwright Chromium is required. WebKit tests run when its browser is installed; on Ubuntu without root, `scripts/install-webkit-libs.sh` extracts the missing runtime libraries into the Playwright cache. `npm run dev:doctor` checks Node/npm, local environment shape, optional HENAU renewal settings, database/migration health, preview identity, and exact auth origins without printing secrets.
+Integration/E2E tests create isolated databases and need a PostgreSQL role that can create databases. Playwright Chromium is required. WebKit tests run when its browser is installed; on Ubuntu without root, `scripts/install-webkit-libs.sh` extracts the missing runtime libraries into the Playwright cache. `npm run dev:doctor` checks Node/npm, local environment shape, database/migration health, preview identity, and the exact Admin auth origin without printing secrets.
 
 ## API contract
 

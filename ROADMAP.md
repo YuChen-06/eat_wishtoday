@@ -4,7 +4,7 @@ GitHub `main` carries an anonymous mobile-first PWA, Fastify API, PostgreSQL, an
 
 ## Done
 
-Anonymous Decide, Explore, device-local History, and Settings with six accents, light/dark/system appearance and text size. Draws include enabled offerings whose supply hours are unknown, keep daily exclusions and recent-meal soft weighting, and reject known closures. Catalog and scoped Admin RBAC, meal history with correction and deletion, fixed and variable pricing, canonical menu CSV, announcements, audit, data quality, campus facts, offline catalog, and Docker packaging are in production. The separate password Admin maintains the catalog behind Cloudflare Access. The legacy mini program, CustomPools, Insights, accounts, favorites, ratings, public comments and contributions are outside the student experience. The earlier HENAU sign-in and all-day draw policy are documented in the decision history.
+Anonymous Decide, Explore, device-local History, and Settings with six accents, light/dark/system appearance and text size. Draws include enabled offerings whose supply hours are unknown, keep daily exclusions and recent-meal soft weighting, and reject known closures. Catalog and scoped Admin RBAC, device-local history with correction and deletion, fixed and variable pricing, canonical menu CSV, announcements, audit, data quality, campus facts, offline catalog, and Docker packaging are in production. The separate password Admin maintains the catalog behind Cloudflare Access. The legacy mini program, CustomPools, Insights, student accounts, favorites, ratings, public comments and contributions are outside the student experience. The earlier HENAU sign-in and all-day draw policy are documented in the decision history.
 
 ## Now
 
@@ -12,7 +12,7 @@ The reviewed 龙子湖校区 / 学生一食堂 / 3层 batch is published: 169 of
 
 ## Open for production
 
-Supply-hours verification with on-site evidence, a real-device QA sweep of update, offline and storage states, monitoring and alerting for the Tunnel and API, and continued catalog maintenance. A new GitHub Release should follow the next verified deployment. Public HENAU OAuth and student accounts remain paused.
+Supply-hours verification with on-site evidence, a real-device QA sweep of update, offline and storage states, monitoring and alerting for the Tunnel and API, and continued catalog maintenance. A new GitHub Release should follow the next verified deployment. Public HENAU OAuth and student accounts are removed.
 
 ## Later
 

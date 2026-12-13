@@ -14,7 +14,7 @@ function sorted(value: unknown): unknown {
   return value;
 }
 
-const app = createApp({ databaseUrl: "", authConfig: null });
+const app = createApp({ databaseUrl: "" });
 await app.ready();
 const spec = buildOpenApi(app);
 await app.close();
@@ -33,8 +33,8 @@ for (const [path, pathItem] of Object.entries(spec.paths ?? {})) {
     }
   }
 }
-if (spec.openapi !== "3.1.0" || !spec.components?.securitySchemes?.sessionCookie) {
-  throw new Error("OpenAPI 3.1 session security configuration is missing");
+if (spec.openapi !== "3.1.0" || !spec.components?.securitySchemes?.adminSessionCookie) {
+  throw new Error("OpenAPI 3.1 Admin security configuration is missing");
 }
 const content = `${JSON.stringify(sorted(spec), null, 2)}\n`;
 const destination = resolve(fileURLToPath(new URL("../../../docs/openapi.json", import.meta.url)));

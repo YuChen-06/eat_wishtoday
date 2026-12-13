@@ -146,6 +146,9 @@ pilot.
 
 ### 2026-11-02 — HENAU-only build
 
+Superseded December 13, 2026: HENAU sign-in and `/api/v1/auth/providers` were
+removed from the application.
+
 - Deployed runtime code `649e419c140b` with the `tunnel` profile (later docs
   and test-tooling commits do not change the image). `https://eat.ychub.xyz/`
   returns 200; `/api/v1/runtime` and the `build-revision` meta tag both report
@@ -205,10 +208,9 @@ Access are managed through the dashboard, REST API, or MCP.
   with `--profile tunnel`. No host `cloudflared` process is required.
 - Cloudflare Access currently names one owner email. Add members before sharing
   the Admin UI.
-- Public sign-in is paused. Anonymous browsing requires no school or mail
-  credentials. Keep the existing `BETTER_AUTH_SECRET`, `ADMIN_AUTH_SECRET`,
-  and `PUBLIC_URL` on upgrade. Cloudflare Access gates the Admin entry, while
-  the application independently authenticates the Admin password session and
-  checks its current catalog grant. HENAU renewal remains optional compatibility
-  support for already-linked accounts and requires school callback approval.
+- Public sign-in is removed. Anonymous browsing requires no school or mail
+  credentials. Keep the existing `ADMIN_AUTH_SECRET` and `PUBLIC_URL` on
+  upgrade. Cloudflare Access gates the Admin entry, while the application
+  independently authenticates the Admin password session and checks its current
+  catalog grant.
 - Object storage, off-host backups, and monitoring remain open.

@@ -104,7 +104,7 @@ describe("independent Admin password authentication", () => {
     const attributes = String(login.headers["set-cookie"]).replace(/=[^;]*;/, "=;");
     for (const attribute of ["__Secure-eat-admin.session_token", "Secure", "HttpOnly", "SameSite=Strict", "Path=/api/"]) expect(attributes).toContain(attribute);
     expect((await session(cookie)).statusCode).toBe(204);
-    expect((await adminApp.inject({ url: "/api/v1/me", headers: { cookie } })).statusCode).toBe(401);
+    expect((await adminApp.inject({ url: "/api/v1/me", headers: { cookie } })).statusCode).toBe(404);
     for (const path of ["sign-up/email", "sign-in/email", "get-session", "change-password", "request-password-reset"]) {
       expect((await adminApp.inject({ method: "POST", url: `/api/admin-auth/${path}`, headers: { cookie }, payload: {} })).statusCode).toBe(404);
     }
