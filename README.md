@@ -41,18 +41,20 @@ Anonymous browsing needs no school or mail credentials. Decide offers a canteen 
 
 When a student first confirms a draw, the app checks the latest menu loaded on the device against the current time, selected scope, and daily exclusions. It rejects an offering that has been removed or is known to be unavailable. The same check works with the saved menu offline and the app reminds students to confirm availability and price at the stall. Students can record an already confirmed choice, add a past meal, and edit or delete local records. Settings holds appearance, text size, history clearing, and dining preference reset. The student MVP omits accounts, favorites, sharing, and cloud sync.
 
-Admin uses a dedicated password account and session. Follow the credential operation guide
-after the API has migrated the database:
+Admin uses Cloudflare Access when `CF_ACCESS_ENABLED=true`: the API verifies the `Cf-Access-Jwt-Assertion` header against the team JWKS, issuer and audience, then maps the verified email to an application admin with a live catalog grant. Create the password account and mapping after migrations:
 
 ```bash
 credential-source | \
   node apps/api/dist/auth/admin-credential-command.js create OPERATOR_USERNAME
+node scripts/grant-access-admin.mjs operator@example.com OPERATOR_USERNAME
 ```
 
 Replace `credential-source` with the command that reads from your password
 manager. The password is read from stdin. Rotate or revoke accounts with the same
 command and see [Admin credential operations](docs/admin-credential-operations.md)
-for deployment details. The Admin entry is `/admin`.
+for deployment details. Password sign-in stays available while
+`ADMIN_PASSWORD_AUTH_ENABLED` is `true`; after real Access login works, set it to
+`false` to remove `/api/admin-auth/*`. The Admin entry is `/admin`.
 
 ## Checks
 
