@@ -39,8 +39,3 @@ export function formatBytes(value: number | null): string {
   while (amount >= 1024 && unit < units.length - 1) { amount /= 1024; unit++; }
   return `${unit === 0 || amount >= 10 || Number.isInteger(amount) ? Math.round(amount) : amount.toFixed(1)} ${units[unit]}`;
 }
-
-export function cachedAtLabel(cachedAt: string | null, timezone: string): string {
-  if (!cachedAt || !Number.isFinite(Date.parse(cachedAt))) return '尚未缓存菜单';
-  return `菜单缓存于 ${formatMealMoment(cachedAt, timezone)}`;
-}

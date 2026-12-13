@@ -1,24 +1,25 @@
 /* Settings uses app-style grouped rows; global tokens stay in styles.css. */
-main .settings-page { display: grid; gap: var(--space-5); max-width: 520px; margin-inline: auto; }
+main .settings-page { display: grid; gap: var(--space-4); max-width: 520px; margin-inline: auto; }
 main .settings-page .page-heading h1 { margin: 0; }
 main .settings-section { display: grid; gap: var(--space-2); min-width: 0; }
-main .settings-section > h2 { margin: 0; padding-inline: var(--space-1); color: var(--color-text-secondary); font-size: var(--type-caption); font-weight: 650; letter-spacing: .02em; }
-main .settings-section > .settings-subheading { margin: var(--space-3) 0 0; padding-inline: var(--space-1); color: var(--color-text-secondary); font-size: var(--type-caption); font-weight: 650; }
+main .settings-section > h2 { margin: 0; padding-inline: var(--space-2); color: var(--color-text-secondary); font-size: var(--type-caption); font-weight: 650; letter-spacing: .02em; }
 
-.settings-group { min-width: 0; overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
-.settings-group > * + * { border-top: 1px solid var(--color-border); }
+/* Groups separate themselves with surface and dividers, not an outline. */
+.settings-group { min-width: 0; overflow: hidden; border-radius: var(--radius-lg); background: var(--color-surface); }
+.settings-group > * + * { border-top: 1px solid var(--color-divider); }
 
 .settings-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto 18px; align-items: center; gap: var(--space-3); width: 100%; min-height: 52px; margin: 0; padding: var(--space-2) var(--space-4); border: 0; border-radius: 0; background: transparent; color: var(--color-text); font: inherit; font-size: var(--type-body); font-weight: 400; text-align: left; text-decoration: none; }
 .settings-row:hover:not(:disabled) { background: var(--color-surface-raised); }
 .settings-row:active:not(:disabled) { background: var(--color-surface-container); }
-.settings-row:focus-visible { position: relative; z-index: 1; outline: 3px solid var(--color-focus); outline-offset: -3px; border-radius: 0; }
+.settings-row:focus-visible { position: relative; z-index: 1; outline: 3px solid var(--color-focus); outline-offset: -3px; }
 .settings-row:disabled { color: var(--color-text-secondary); background: transparent; opacity: .7; }
 .settings-row-select { cursor: pointer; }
 .settings-row-select[data-state="open"] { background: var(--color-surface-raised); }
 .settings-row-icon { display: grid; place-items: center; width: 24px; color: var(--color-text-secondary); }
 .settings-row-icon svg { flex: none; }
-.settings-row-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.settings-row-value { min-width: 0; max-width: 10em; overflow: hidden; color: var(--color-text-secondary); font-size: var(--type-secondary); text-overflow: ellipsis; white-space: nowrap; }
+/* Labels wrap instead of truncating: setting names stay readable at the largest text size on 320px. */
+.settings-row-label { min-width: 0; overflow-wrap: anywhere; }
+.settings-row-value { min-width: 0; max-width: 9em; overflow: hidden; color: var(--color-text-secondary); font-size: var(--type-secondary); text-overflow: ellipsis; white-space: nowrap; }
 .settings-row-affordance { display: grid; place-items: center; color: var(--color-text-secondary); }
 
 .settings-accent-fieldset { min-width: 0; margin: 0; padding: var(--space-3) var(--space-4) var(--space-4); border: 0; }
@@ -29,20 +30,20 @@ main .settings-section > .settings-subheading { margin: var(--space-3) 0 0; padd
 .settings-accent[aria-pressed="true"] { border-color: var(--color-primary); background: var(--color-primary-container); color: var(--color-on-primary-container); font-weight: 650; }
 .settings-accent .accent-swatch { width: 32px; height: 32px; }
 
-main .settings-page .settings-status { margin: var(--space-2) 0 0; }
-.settings-preview { display: grid; gap: var(--space-3); margin: var(--space-2) 0 0; padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
+main .settings-page .settings-status { margin: 0; }
+.settings-preview { display: grid; gap: var(--space-3); margin: var(--space-2) 0 0; padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-raised); }
 main .settings-page .settings-preview p { margin: 0; color: var(--color-text); font-size: var(--type-secondary); }
 .settings-preview-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .settings-preview-actions .primary-button, .settings-preview-actions .secondary-button { width: auto; min-height: 44px; padding-inline: var(--space-4); }
-main .settings-page .settings-note { margin: var(--space-2) 0 0; padding-inline: var(--space-1); color: var(--color-text-secondary); font-size: var(--type-caption); line-height: 1.6; overflow-wrap: anywhere; }
+main .settings-page .settings-note { margin: 0; padding-inline: var(--space-2); color: var(--color-text-secondary); font-size: var(--type-caption); line-height: 1.6; overflow-wrap: anywhere; }
 
-main .about-page { display: grid; gap: var(--space-5); max-width: 520px; margin-inline: auto; }
+main .about-page { display: grid; gap: var(--space-4); max-width: 520px; margin-inline: auto; }
 .about-back { display: inline-flex; align-items: center; justify-self: start; gap: var(--space-1); min-height: 44px; padding: 0 var(--space-1); color: var(--color-primary); font-weight: 600; text-decoration: none; }
 main .about-page .page-heading h1 { margin: 0; }
-.about-section { display: grid; gap: var(--space-2); }
+.about-section { display: grid; gap: var(--space-1); }
 .about-section h2 { margin: 0; font-size: var(--type-body); font-weight: 650; }
 .about-section p { margin: 0; color: var(--color-text-secondary); font-size: var(--type-secondary); line-height: 1.7; }
-.about-footer { display: grid; gap: var(--space-2); color: var(--color-text-secondary); font-size: var(--type-caption); }
+.about-footer { display: grid; gap: var(--space-1); padding-top: var(--space-3); border-top: 1px solid var(--color-divider); color: var(--color-text-secondary); font-size: var(--type-caption); }
 .about-footer p { margin: 0; line-height: 1.6; }
 .about-footer a { color: var(--color-primary); }
 .about-version { overflow-wrap: anywhere; }

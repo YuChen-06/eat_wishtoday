@@ -26,12 +26,12 @@ export function AboutPage() {
     </section>
     <section className="about-section">
       <h2>隐私与本机数据</h2>
-      <p>无需登录。用餐记录、外观和偏好只保存在此设备，不会上传服务器。重要记录可以在设置中导出备份。</p>
+      <p>无需登录。用餐记录、外观和偏好只保存在此设备，不会上传服务器。浏览器在存储空间紧张时可能清理这些数据，菜单可以重新获取，重要记录请在设置中导出备份。</p>
     </section>
     <div className="settings-group">
       <SettingsRow icon={<BookOpen size={20}/>} label="使用说明" href={README_URL}/>
       <SettingsRow icon={<CodeXml size={20}/>} label="项目源码" href={REPOSITORY_URL}/>
-      <SettingsRow icon={<Star size={20}/>} label="在 GitHub 上加星" href={STAR_URL}/>
+      <SettingsRow icon={<Star size={20}/>} label="GitHub Star" href={STAR_URL}/>
     </div>
     <footer className="about-footer">
       <p><a href={LICENSE_URL} target="_blank" rel="noopener noreferrer">MIT 许可</a> · 基于 <a href={UPSTREAM_URL} target="_blank" rel="noopener noreferrer">Bistu-OSSDT-2026/eat-what-today</a> 原项目</p>
