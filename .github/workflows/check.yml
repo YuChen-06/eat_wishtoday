@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -22,3 +26,78 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       - run: npm run check
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run build
+
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18.6-bookworm
+        env:
+          POSTGRES_USER: eat
+          POSTGRES_PASSWORD: eat
+          POSTGRES_DB: eat
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U eat -d eat"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://eat:eat@127.0.0.1:5432/eat
+      TEST_DATABASE_URL: postgres://eat:eat@127.0.0.1:5432/eat
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run build:packages
+      - run: npx vitest run --project integration
+
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18.6-bookworm
+        env:
+          POSTGRES_USER: eat
+          POSTGRES_PASSWORD: eat
+          POSTGRES_DB: eat
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U eat -d eat"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://eat:eat@127.0.0.1:5432/eat
+      TEST_DATABASE_URL: postgres://eat:eat@127.0.0.1:5432/eat
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -- tests/e2e/ui.spec.ts tests/e2e/vertical-slice.spec.ts tests/e2e/admin.spec.ts
