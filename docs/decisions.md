@@ -114,6 +114,10 @@ Cloudflare Access is verified by the API, not only at the edge. When `CF_ACCESS_
 
 The identity stack was chosen on 2026-10-09. Auth.js was rejected: its credentials provider delegates verification, does not persist users, and fits this Fastify flow poorly. Keycloak (Apache-2.0) and ZITADEL (AGPL-3.0) were rejected because each requires a separately operated identity service; use them only if a centralized IdP becomes a requirement. Better Auth Organization is not the School domain.
 
+### Production Admin operations — Deferred 2026-12-13
+
+`0.1.0` keeps the Admin application, Access JWT verification, password fallback, scoped RBAC and audit, but does not open production Admin operations. No operator identity is mapped, the Access application is not extended to the Admin API paths, and `ADMIN_PASSWORD_AUTH_ENABLED` stays `true`. This is a deliberate deferral, not a validated Access deployment. Do not provision an operator or treat the Admin routes as an authorization grant until path coverage and a real login, catalog read/write, audit and logout check pass.
+
 ## Platform and operations
 
 ### API contract, errors and permissions — Accepted 2026-11-01

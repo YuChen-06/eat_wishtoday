@@ -4,11 +4,15 @@
 
 | Version | Supported |
 | --- | --- |
-| Latest `v0.1.x` preview and current `main` | Yes |
+| Latest stable `0.1.x` and current `main` | Yes |
 | Older preview tags | No |
 
 This is a small self-hosted project. Security fixes are applied to `main` and the
-latest preview tag; older deployments should upgrade.
+latest stable tag; older deployments should upgrade.
+
+Production Admin operations are deferred in `0.1.0`. The Admin routes, Access JWT
+verification, password fallback, scoped RBAC and audit remain in the code, but no
+operator is provisioned and the routes do not grant production access.
 
 ## Reporting a vulnerability
 
