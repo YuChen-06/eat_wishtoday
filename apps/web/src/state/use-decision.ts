@@ -90,7 +90,7 @@ export function useDecision({ bootstrap, preferences, offerings, now, history, u
     const evaluated = offerings.map(offering => evaluateAt(offering, at));
     const eligible = candidatesAt(at, evaluated);
     const next = drawCandidate(eligible, { recentDishIds: recent });
-    if (!next) { onNotice('当前时段暂无符合条件的可售菜品。'); return; }
+    if (!next) { onNotice('暂无可抽选的菜品，请查看菜单或稍后重试。'); return; }
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || eligible.length < 2) {
       setResult(next); setReel(null); setRolling(false); setAnnouncement(`抽中${next.dishName}。`); setSheetOpen(true); onNotice(null); return;
     }

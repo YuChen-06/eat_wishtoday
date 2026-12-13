@@ -22,7 +22,16 @@ type CanteenProps = {
   onCanteenChange: (id: string) => void;
 };
 
-type CatalogState = { catalogLoading: boolean; catalogError: string | null; catalogCount: number };
+type CatalogState = { catalogLoading: boolean; catalogError: string | null; catalogCount: number; catalogSource?: 'network' | 'cache' | 'none'; online?: boolean };
+
+function decideEmptyMessage(props: CatalogState & { hasExclusions: boolean; canteenId: string }) {
+  if (!props.catalogCount) return '当前校区暂无菜单。';
+  if (props.hasExclusions) return '今日排除后暂无可选菜品。';
+  if (props.canteenId) return '当前食堂暂无可选菜品。';
+  if (props.catalogSource === 'cache' && props.online === false) return '离线菜单中暂无可选菜品，联网后重试。';
+  if (props.catalogSource === 'cache') return '菜单未能更新，暂无可选菜品。';
+  return '当前时段暂无可选菜品。';
+}
 
 export function DecideScreen(props: CanteenProps & CatalogState & {
   candidateCount: number;
@@ -44,7 +53,7 @@ export function DecideScreen(props: CanteenProps & CatalogState & {
     <button className="primary-button" data-testid="draw" onClick={props.onDraw} disabled={catalogLoading || saving || !candidateCount}>帮我选一餐</button>
     {catalogLoading && <p className="quiet-note" role="status">正在加载菜单…</p>}
     {!catalogLoading && !catalogError && !candidateCount && <div className="decision-empty">
-      <p>{!props.catalogCount ? '当前校区暂无菜单。' : props.hasExclusions ? '今日排除后暂无可选菜品。' : props.canteenId ? '当前食堂暂无可选菜品。' : '当前时段暂无可选菜品。'}</p>
+      <p>{decideEmptyMessage(props)}</p>
       {!!props.catalogCount && <Link className="text-button" to="/explore">查看菜单</Link>}
     </div>}
     {acceptance && <div className="accepted-card"><p className="eyebrow">已决定，待记录</p><h2>{acceptance.offering.dishName}</h2><p>{acceptance.offering.canteenName} · {acceptance.offering.floorLabel} · {acceptance.offering.stallName}</p><button className="secondary-button" data-testid="record-meal" disabled={saving} onClick={props.onRecordMeal}>我吃过了，记录这餐</button></div>}
