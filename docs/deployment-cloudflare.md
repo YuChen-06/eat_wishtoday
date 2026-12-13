@@ -1,21 +1,22 @@
 # Cloudflare pilot deployment
 
 Public pilot: <https://eat.ychub.xyz> (Cloudflare proxied, standard HTTPS).
-Admin UI: <https://eat.ychub.xyz/admin> behind Cloudflare Access. On December 8,
-2026, the proxied DNS record and existing ingress matched the old deployment,
-while the Tunnel had zero connections and the public origin was unavailable.
+Admin UI: <https://eat.ychub.xyz/admin> behind Cloudflare Access. On December
+13, 2026, the Tunnel, ingress, database, catalog and public revision
+`693b427ecfdb1d44d04dd60fc56c8e9796050889` were verified. The December 8,
+2026 outage, when the Tunnel had zero connections and the public origin was
+unavailable, is historical.
 
 ## Topology
 
 - Cloudflare Tunnel `eat-wishtoday` runs as the `tunnel` Compose service
   (profile `tunnel`, `cloudflare/cloudflared:2026.10.5`).
-- The existing production ingress points to `http://127.0.0.1:18081`. When
-  restoring with this candidate, the approved ingress must point to
-  `http://127.0.0.1:8081` inside the Web container's network namespace. The
-  Compose `tunnel` service shares that namespace. This listener uses a valid
-  `CF-Connecting-IP` from the connector. The host-published loopback port
-  `18081` uses its TCP peer and ignores incoming visitor headers. `WEB_PORT`
-  changes only this direct host port. The private ingress stays on `8081`.
+- The production ingress points to `http://127.0.0.1:8081` inside the Web
+  container's network namespace. The Compose `tunnel` service shares that
+  namespace. This listener uses a valid `CF-Connecting-IP` from the connector.
+  The host-published loopback port `18081` uses its TCP peer and ignores
+  incoming visitor headers. `WEB_PORT` changes only this direct host port. The
+  private ingress stays on `8081`.
 - DNS: proxied CNAME `eat` -> `<tunnel-id>.cfargotunnel.com`.
 - Access app: self-hosted `eat.ychub.xyz/admin`, one-time PIN identity provider,
   24-hour session, policy allows the authorized operator. The student app and
@@ -108,6 +109,28 @@ The pre-cutover dump from the old host database is kept in `.local/` during the
 pilot.
 
 ## Verification log
+
+### 2026-12-13 — Live MVP, catalog and restore check
+
+- `docker inspect` shows Web, API and connector created from the `693b427`
+  release; `/api/v1/runtime` and the `build-revision` meta tag both report
+  `693b427ecfdb1d44d04dd60fc56c8e9796050889` on the origin and over HTTPS.
+- Cloudflare delivered ingress configuration version 4,
+  `eat.ychub.xyz -> http://127.0.0.1:8081`, and the connector registered
+  connections. `/admin` returns 302 to the Access login; the student app and
+  `/api/*` stay public.
+- The live database holds one school, one campus, one canteen, one floor,
+  16 operating units, 169 offerings (168 enabled), 166 fixed prices and
+  catalog revision 23. The public catalog matches the reviewed CSV
+  `henau-longzihu-canteen1-floor3-batch.csv` row for row: 168 enabled rows,
+  identical prices, the two variable-price rows carry `¥1.48/50克`, and 5号
+  校园大盘鸡 is absent because it is disabled.
+- `pg_dump` of the live database restored into an isolated database with
+  169 offerings, 166 prices and 16 stalls; the temporary database was dropped.
+- Playwright against the public site at 320/390/430 px covered draw, accept,
+  record, History persistence after reload, manual meal, theme persistence,
+  Explore search, 404 and no page errors. `npm run check` and the full local
+  Playwright suite passed (96 passed, 1 WebKit test skipped).
 
 ### 2026-12-09 — Live pilot service worker
 
