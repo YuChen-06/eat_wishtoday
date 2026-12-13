@@ -1,6 +1,7 @@
 {
   "name": "@eat/web",
   "dependencies": {
+    "@base-ui/react": "^1.9.0",
     "@eat/contracts": "*",
     "@eat/decision-engine": "*",
     "@radix-ui/react-alert-dialog": "1.1.24",
