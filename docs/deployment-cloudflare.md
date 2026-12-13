@@ -25,9 +25,11 @@ connections, is historical.
   enabled. Do not expose the student JSON endpoints through Access.
 - Admin API authentication: set `CF_ACCESS_ENABLED=true`,
   `CF_ACCESS_TEAM_DOMAIN`, and `CF_ACCESS_AUD` in the API environment, then map
-  the operator email with `node scripts/grant-access-admin.mjs <email>
-  <admin-username>`. Keep `ADMIN_PASSWORD_AUTH_ENABLED=true` until the Access
-  flow is validated, then set it to `false` to remove `/api/admin-auth/*`.
+  the operator email with `npm run admin:access -- grant <email> <display-name>
+  --create` for an Access-only admin, or with an existing password Admin
+  username instead of `--create`. Keep `ADMIN_PASSWORD_AUTH_ENABLED=true` until
+  the Access flow is validated, then set it to `false` to remove
+  `/api/admin-auth/*`.
 - Origin: Docker Compose project `eat-wishtoday` from
   [`compose.deploy.yaml`](../compose.deploy.yaml): PostgreSQL, API on the private
   bridge, nginx Web on `127.0.0.1:18081`. The API trusts only the pinned web

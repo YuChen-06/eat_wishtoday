@@ -16,11 +16,16 @@ When `CF_ACCESS_ENABLED=true`, the API verifies the `Cf-Access-Jwt-Assertion` he
 - expiry and not-before with a small clock tolerance;
 - a required email claim.
 
-A verified email authorizes an application admin only through `admin_access_identities`: the address must map to an active application user in the configured school with a live admin grant. The mapped user id is the audit actor. Map only an existing credential-backed admin:
+A verified email authorizes an application admin only through `admin_access_identities`: the address must map to an active application user in the configured school with a live admin grant. The mapped user id is the audit actor. Access mappings for both Access-only admins and existing password admins are managed with `npm run admin:access`, which reads `DATABASE_URL` and `SCHOOL_ID`:
 
 ```sh
-node scripts/grant-access-admin.mjs operator@example.com OPERATOR_USERNAME
+npm run admin:access -- list
+npm run admin:access -- grant operator@example.com Operator --create
+npm run admin:access -- grant operator@example.com OPERATOR_USERNAME
+npm run admin:access -- revoke operator@example.com --grants
 ```
+
+`--create` provisions an Access-only admin, a school-wide catalog grant and the email mapping without a password credential. The username form maps the email to an existing password Admin with a live grant. `revoke` removes only the mapping; `--grants` also revokes every live grant for that user. See [Admin credential operations](admin-credential-operations.md).
 
 Set `CF_ACCESS_TEAM_DOMAIN` without a scheme and `CF_ACCESS_AUD` from the Access application. `CF_ACCESS_JWKS_URL` is a test-only override. When Access is enabled but any required value is missing or invalid, Admin requests fail closed and the API logs the reason. Do not invent or commit production values.
 
