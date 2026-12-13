@@ -1,4 +1,4 @@
-import {openDB, type DBSchema} from 'idb';
+import {openDB, type DBSchema, type IDBPDatabase} from 'idb';
 import type {BootstrapResponse, Offering} from '@eat/contracts';
 import {localDateAt} from '@eat/decision-engine';
 import {currentExclusions} from './personal-exclusions';
@@ -28,28 +28,138 @@ interface Storage extends DBSchema {
   bootstrap: {key:string;value:BootstrapResponse};
   acceptances: {key:string;value:LocalAcceptance};
   meals: {key:string;value:LocalMeal};
-  favorites: {key:string;value:OfferingSnapshot};
 }
 const DATABASE = 'eat-wishtoday-anonymous-v1';
+const DATABASE_VERSION = 4;
+const STORES = ['preferences', 'catalog', 'bootstrap', 'acceptances', 'meals'] as const;
 const namespace = (schoolId:string) => `anonymous:${schoolId}`;
-const favoriteKey = (schoolId:string,offeringId:string) => `${namespace(schoolId)}:${offeringId}`;
 const catalogKey = (schoolId:string,campusId:string) => `${namespace(schoolId)}:${campusId}`;
-function database() {
-  return openDB<Storage>(DATABASE, 3, {async upgrade(db, oldVersion, _newVersion, transaction) {
-    for (const name of ['preferences', 'catalog', 'bootstrap', 'acceptances', 'meals'] as const) {
-      if (!db.objectStoreNames.contains(name)) db.createObjectStore(name);
-    }
-    if (!db.objectStoreNames.contains('favorites')) db.createObjectStore('favorites');
-    if (oldVersion === 2) {
-      const store = transaction.objectStore('favorites'); let cursor = await store.openCursor();
-      while (cursor) {
-        const nextKey = favoriteKey(cursor.value.schoolId, cursor.value.id);
-        if (cursor.key !== nextKey) { await store.put(cursor.value, nextKey); await cursor.delete(); }
-        cursor = await cursor.continue();
-      }
-    }
-  }});
+
+/** A blocked upgrade or a version error must surface instead of leaving callers waiting forever. */
+export class StorageUnavailableError extends Error {
+  constructor(message = 'Local storage is unavailable') { super(message); this.name = 'StorageUnavailableError'; }
 }
+
+export function isQuotaExceededError(error: unknown): boolean {
+  const name = typeof error === 'object' && error !== null && 'name' in error ? String((error as {name: unknown}).name) : '';
+  return name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED';
+}
+
+export function storageFailureMessage(error: unknown, fallback: string): string {
+  if (isQuotaExceededError(error)) return '本机存储空间不足，请清理浏览器数据后重试。';
+  if (error instanceof StorageUnavailableError) return '本机存储暂时不可用，请关闭其他页面后重试。';
+  return fallback;
+}
+
+/**
+ * Only a decision the user can no longer act on is removable: rows that are
+ * already superseded or cancelled and were accepted more than 30 days ago.
+ * Active decisions stay actionable, fulfilled decisions stay as the provenance
+ * of a recorded meal, and meal rows are never pruned.
+ */
+export const ACCEPTANCE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+
+export function isPrunableAcceptance(row: Pick<LocalAcceptance, 'status' | 'acceptedAt'>, now = Date.now()): boolean {
+  if (row.status !== 'superseded' && row.status !== 'cancelled') return false;
+  const acceptedAt = Date.parse(row.acceptedAt);
+  return Number.isFinite(acceptedAt) && now - acceptedAt > ACCEPTANCE_RETENTION_MS;
+}
+
+interface AcceptanceCursor {
+  readonly value: LocalAcceptance;
+  delete(): Promise<void>;
+  continue(): Promise<AcceptanceCursor | null>;
+}
+interface AcceptanceStore { openCursor(): Promise<AcceptanceCursor | null>; }
+interface UpgradeDatabase {
+  readonly objectStoreNames: {contains(name: string): boolean};
+  createObjectStore(name: string): unknown;
+  deleteObjectStore(name: string): void;
+}
+
+export async function pruneAcceptanceRows(store: AcceptanceStore, now = Date.now()): Promise<void> {
+  let cursor = await store.openCursor();
+  while (cursor) {
+    if (isPrunableAcceptance(cursor.value, now)) await cursor.delete();
+    cursor = await cursor.continue();
+  }
+}
+
+/**
+ * Schema changes are additive except for the v4 removal of the anonymous
+ * client's unused `favorites` store. Other stores and their rows are untouched,
+ * and a failed or blocked upgrade never falls back to a lower version.
+ */
+export async function upgradeStorage(db: UpgradeDatabase, oldVersion: number, prune: () => Promise<void>): Promise<void> {
+  for (const name of STORES) if (!db.objectStoreNames.contains(name)) db.createObjectStore(name);
+  if (db.objectStoreNames.contains('favorites')) db.deleteObjectStore('favorites');
+  if (oldVersion < DATABASE_VERSION) await prune();
+}
+
+const BLOCKED_UPGRADE_TIMEOUT_MS = 2_000;
+
+let connection: Promise<IDBPDatabase<Storage>> | null = null;
+let upgradeBlocked = false;
+
+function closeConnection() {
+  const current = connection;
+  connection = null;
+  if (current) void current.then(db => db.close()).catch(() => {});
+}
+
+function openDatabase(): Promise<IDBPDatabase<Storage>> {
+  let rejectBlocked!: (reason: unknown) => void;
+  const blocked = new Promise<never>((_, reject) => { rejectBlocked = reject; });
+  void blocked.catch(() => {});
+  let blockedTimer: ReturnType<typeof setTimeout> | undefined;
+  const opened = openDB<Storage>(DATABASE, DATABASE_VERSION, {
+    upgrade(db, oldVersion, _newVersion, transaction) {
+      return upgradeStorage(db, oldVersion, () => pruneAcceptanceRows(transaction.objectStore('acceptances')));
+    },
+    // Another tab may need a newer schema. Close this connection so its upgrade can proceed.
+    blocking() { closeConnection(); },
+    terminated() { closeConnection(); },
+    blocked() {
+      upgradeBlocked = true;
+      clearTimeout(blockedTimer);
+      blockedTimer = setTimeout(() => rejectBlocked(new StorageUnavailableError('blocked upgrade')), BLOCKED_UPGRADE_TIMEOUT_MS);
+    },
+  });
+  const settle = () => { upgradeBlocked = false; clearTimeout(blockedTimer); };
+  void opened.then(settle, settle);
+  return Promise.race([opened, blocked]).catch(error => {
+    clearTimeout(blockedTimer);
+    // The open may still complete after the caller stopped waiting; do not leak that connection.
+    void opened.then(db => db.close()).catch(() => {});
+    throw error;
+  });
+}
+
+function database(): Promise<IDBPDatabase<Storage>> {
+  if (upgradeBlocked) return Promise.reject(new StorageUnavailableError('blocked upgrade'));
+  if (!connection) {
+    const opened = openDatabase();
+    connection = opened;
+    void opened.catch(() => { if (connection === opened) connection = null; });
+  }
+  return connection;
+}
+
+/**
+ * Ask the browser to keep this origin's storage after the first meaningful
+ * local write. This is best-effort: it never blocks the write, never asks
+ * before the user has saved something, and never promises permanence.
+ */
+let persistenceRequested = false;
+export function requestPersistentStorage(): void {
+  if (persistenceRequested) return;
+  persistenceRequested = true;
+  try {
+    const storage = typeof navigator === 'undefined' ? undefined : navigator.storage;
+    if (storage && typeof storage.persist === 'function') void storage.persist().catch(() => {});
+  } catch { /* Storage persistence is best-effort. */ }
+}
+
 export async function readBootstrap(): Promise<BootstrapResponse|null> { return (await (await database()).get('bootstrap','deployment')) ?? null; }
 export async function writeBootstrap(value:BootstrapResponse):Promise<void> { await (await database()).put('bootstrap',value,'deployment'); }
 export async function readPreferences(schoolId:string):Promise<Preferences|null> {
@@ -78,8 +188,12 @@ export async function acceptLocal(input:{schoolId:string;sessionId:string;offeri
   for (const row of rows) if (row.schoolId === input.schoolId && row.status === 'active') {
     await transaction.store.put({...row,status:'superseded'},row.id);
   }
+  await pruneAcceptanceRows(transaction.store);
   const value:LocalAcceptance={id:randomUuid(),schoolId:input.schoolId,sessionId:input.sessionId,status:'active',offering:toOfferingSnapshot(input.offering),acceptedAt:new Date().toISOString()};
-  await transaction.store.put(value,value.id); await transaction.done; return value;
+  await transaction.store.put(value,value.id);
+  await transaction.done;
+  requestPersistentStorage();
+  return value;
 }
 export function acceptanceIsFresh(acceptedAt:string, timezone:string, now:Date|string=new Date()):boolean {
   const accepted=Date.parse(acceptedAt); if(!Number.isFinite(accepted))return false;
@@ -109,7 +223,9 @@ export async function recordLocalMeal(input:{schoolId:string;acceptanceId:string
   const value:LocalMeal={id:randomUuid(),schoolId:input.schoolId,acceptanceId:acceptance.id,occurredAt:new Date(input.occurredAt).toISOString(),recordedAt:new Date().toISOString(),provenance:'anonymous-local',snapshot:acceptance.offering};
   await transaction.objectStore('meals').put(value,key);
   await transaction.objectStore('acceptances').put({...acceptance,status:'fulfilled',fulfilledAt:value.recordedAt},acceptance.id);
-  await transaction.done; return value;
+  await transaction.done;
+  requestPersistentStorage();
+  return value;
 }
 export async function recordManualLocalMeal(input:{id:string;schoolId:string;occurredAt:string;snapshot:OfferingSnapshot|ManualMealSnapshot}):Promise<LocalMeal> {
   if (!Number.isFinite(Date.parse(input.occurredAt)) || input.snapshot.schoolId !== input.schoolId || ('offering' in input.snapshot && input.snapshot.offering !== null)) throw new Error('Invalid manual meal');
@@ -123,6 +239,7 @@ export async function recordManualLocalMeal(input:{id:string;schoolId:string;occ
   }
   const value:LocalMeal={id:input.id,schoolId:input.schoolId,occurredAt:new Date(input.occurredAt).toISOString(),recordedAt:new Date().toISOString(),provenance:'anonymous-local',source:'manual',syncStatus:'local',snapshot:input.snapshot};
   await Promise.all([transaction.store.put(value,key), transaction.done]);
+  requestPersistentStorage();
   return value;
 }
 export async function readHistory(schoolId:string):Promise<LocalMeal[]> {
