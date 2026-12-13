@@ -60,7 +60,7 @@ export function App() {
 
   const canteens = [...new Map(currentOfferings.map(offering => [offering.canteenId, offering.canteenName])).entries()];
   const displayed = currentOfferings.filter(offering => (!canteenId || offering.canteenId === canteenId) && `${offering.dishName} ${offering.stallName}`.toLowerCase().includes(search.trim().toLowerCase()));
-  const catalogState = { catalogLoading: catalog.catalogLoading, catalogError: catalog.catalogError, catalogCount: currentOfferings.length };
+  const catalogState = { catalogLoading: catalog.catalogLoading, catalogError: catalog.catalogError, catalogCount: currentOfferings.length, catalogSource: catalog.catalogSource, online: catalog.online };
 
   function draw() { const at = new Date(); setActionError(null); setNow(at); decision.draw(at); }
   function openDetail(offering: Offering) { navigate(`/offerings/${encodeURIComponent(offering.id)}`, { state: { snapshot: toOfferingSnapshot(offering) } }); }
