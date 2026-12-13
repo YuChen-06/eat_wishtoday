@@ -42,6 +42,8 @@ Screenshots are from the deployed app on December 13, 2026.
 - **Honest availability** — enabled offerings with unknown supply hours remain eligible; known closures, disabled items and daily exclusions are excluded. Schedules are optional.
 - **Settings** — system/light/dark mode, six accents, three text sizes, plus local history and preference reset.
 - **PWA** — installable, offline catalog, immediate service-worker updates and local data preserved across releases.
+- **Swipeable result sheet** — native-feeling bottom sheet with real swipe-to-dismiss, a unified action area and no decorative controls.
+- **Local data controls** — export/import meal history as validated JSON, manage only rebuildable caches, and keep themes/preferences separate.
 - **Admin** — catalog, prices, media, CSV import/export, announcements, data quality, audit and scoped RBAC via Cloudflare Access or an independent password login.
 
 The student app intentionally has no accounts, favorites, ratings, comments, sharing or cloud sync.
