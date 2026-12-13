@@ -86,8 +86,9 @@ Access before approving traffic. Follow the [Tunnel verification steps](deployme
 
 ## Rollback
 
-Before upgrading, retain the running API and Web images under separate tags.
-Record their `BUILD_REVISION`, deployment settings, and database backup. If the
+Before upgrading, retain the running API and Web images under separate tags,
+or keep the previous release checkout when the host cannot hold both image
+sets. Record their `BUILD_REVISION`, deployment settings, and database backup. If the
 prior images can use the migrated schema, restore both image tags to the names
 listed by `docker compose --env-file .env.deploy -f compose.deploy.yaml config --images`,
 set `BUILD_REVISION` to the retained revision, and run:
@@ -96,6 +97,14 @@ set `BUILD_REVISION` to the retained revision, and run:
 docker compose --env-file .env.deploy -f compose.deploy.yaml \
   up -d --no-build --pull never --wait api web
 ```
+
+If both image sets do not fit, rebuild the retained revision's API and Web
+images on a workstation, transfer them with
+`docker save <image> | gzip -1 | ssh <host> 'gunzip | docker load'`, then use the
+same `--no-build` command. Do not run the production build on a host whose free
+space is below one image pair plus build headroom; the dependency install and
+build output can fill the disk. Before switching, confirm that the retained
+revision can read the current schema.
 
 If the `tunnel` profile is in use and Web was replaced, recreate the connector
 with `--profile tunnel up -d --force-recreate --no-deps tunnel` and recheck the
