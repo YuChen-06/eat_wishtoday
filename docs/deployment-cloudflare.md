@@ -1,11 +1,10 @@
 # Cloudflare pilot deployment
 
 Public pilot: <https://eat.ychub.xyz> (Cloudflare proxied, standard HTTPS).
-Admin UI: <https://eat.ychub.xyz/admin> behind Cloudflare Access. On December
-13, 2026, the Tunnel, ingress, database, catalog and public revision
-`693b427ecfdb1d44d04dd60fc56c8e9796050889` were verified. The December 8,
-2026 outage, when the Tunnel had zero connections and the public origin was
-unavailable, is historical.
+Admin UI: <https://eat.ychub.xyz/admin> behind Cloudflare Access. The Tunnel,
+ingress, database and catalog are live; the public Web/API revision matches the
+deployed `main` build. The December 8, 2026 outage, when the Tunnel had zero
+connections, is historical.
 
 ## Topology
 
@@ -117,6 +116,24 @@ The pre-cutover dump from the old host database is kept in `.local/` during the
 pilot.
 
 ## Verification log
+
+### 2026-12-13 — Open-source readiness deployment
+
+- Web and API run the same approved `main` revision; `/api/v1/runtime` and the
+  `build-revision` meta tag agree.
+- The public catalog serves 168 enabled offerings from the reviewed Longzihu
+  batch; the disabled 大盘鸡 window stays absent. The database migration
+  `0022_admin_access_identities` is applied.
+- `/admin` redirects to Cloudflare Access. Anonymous and forged-header Admin
+  API requests return `401`; `/api/v1/me` is `404`.
+- The Access-only Admin CLI is present in the API image:
+  `node scripts/grant-access-admin.mjs list` works against the production
+  database. No Access email is mapped yet.
+- Access JWT verification is implemented but `CF_ACCESS_ENABLED=false`. The
+  current edge application still challenges only `/admin`; `/api/v1/admin/*`
+  returns `401` instead of an Access redirect, so the application must be
+  extended to the API paths before enabling Access and disabling password
+  fallback.
 
 ### 2026-12-13 — Live MVP, catalog and restore check
 
