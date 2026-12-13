@@ -71,7 +71,7 @@ describe("Cloudflare Access Admin identity", () => {
     vi.stubEnv("NODE_ENV", "production");
     const creation = await run("apps/api/src/auth/admin-credential-command.ts", ["create", username], `${password}\n`);
     expect(creation.code, creation.stderr).toBe(0);
-    const grant = await run("scripts/grant-access-admin.mjs", [email, ` ${username.toUpperCase()} `]);
+    const grant = await run("scripts/grant-access-admin.mjs", ["grant", email, ` ${username.toUpperCase()} `]);
     expect(grant.code, grant.stderr).toBe(0);
     expect(grant.stdout).toContain(normalizedEmail);
     const user = await pool.query<{ id: string }>(
@@ -233,8 +233,28 @@ describe("Cloudflare Access Admin identity", () => {
     }
   });
 
+  it("creates and revokes an Access-only admin without a password credential", async () => {
+    const email = `access-only-${randomUUID()}@example.test`;
+    const create = await run("scripts/grant-access-admin.mjs", ["grant", email, "访问管理员", "--create"]);
+    expect(create.code, create.stderr).toBe(0);
+    const created = await pool.query(
+      `SELECT u.auth_user_id, EXISTS(SELECT 1 FROM admin_grants g WHERE g.user_id=u.id AND g.revoked_at IS NULL) AS "liveGrant"
+       FROM admin_access_identities ai JOIN users u ON u.id=ai.user_id WHERE ai.email=$1`,
+      [email],
+    );
+    expect(created.rows).toEqual([{ auth_user_id: null, liveGrant: true }]);
+    const revoke = await run("scripts/grant-access-admin.mjs", ["revoke", email, "--grants"]);
+    expect(revoke.code, revoke.stderr).toBe(0);
+    const after = await pool.query(
+      `SELECT (SELECT count(*)::int FROM admin_access_identities WHERE email=$1) AS mapped,
+              (SELECT count(*)::int FROM admin_grants g JOIN users u ON u.id=g.user_id WHERE u.nickname='访问管理员' AND g.revoked_at IS NULL) AS grants`,
+      [email],
+    );
+    expect(after.rows[0]).toEqual({ mapped: 0, grants: 0 });
+  });
+
   it("refuses to grant Access to an unknown admin username", async () => {
-    const result = await run("scripts/grant-access-admin.mjs", [`unknown-${randomUUID()}@example.test`, `missing-${randomUUID()}`]);
+    const result = await run("scripts/grant-access-admin.mjs", ["grant", `unknown-${randomUUID()}@example.test`, `missing-${randomUUID()}`]);
     expect(result.code).toBe(1);
     expect(result.stderr).toContain("Admin credential is missing");
   });
