@@ -22,6 +22,7 @@ export interface LocalMeal {
   ownerUserId?: string;
   provenance: 'anonymous-local'; source?: 'manual'; syncStatus?: 'local' | 'pending' | 'synced'; snapshot: OfferingSnapshot | ManualMealSnapshot;
 }
+export type LocalMealImport = { id: string; occurredAt: string; snapshot: OfferingSnapshot | ManualMealSnapshot };
 interface Storage extends DBSchema {
   preferences: {key:string;value:Preferences};
   catalog: {key:string;value:CatalogSnapshot};
@@ -177,6 +178,13 @@ export async function readCatalog(schoolId:string,campusId:string):Promise<Catal
 export async function writeCatalog(value:CatalogSnapshot):Promise<void> {
   const db=await database(); await db.put('catalog',value,catalogKey(value.schoolId,value.campusId));
 }
+/** Removes only rebuildable public catalog snapshots; personal stores are never touched. */
+export async function clearCatalogCache(schoolId:string):Promise<void> {
+  const db=await database(); const transaction=db.transaction('catalog','readwrite');
+  const prefix=`${namespace(schoolId)}:`; let cursor=await transaction.store.openCursor();
+  while(cursor){ if(String(cursor.key).startsWith(prefix)) await cursor.delete(); cursor=await cursor.continue(); }
+  await transaction.done;
+}
 export function toOfferingSnapshot(offering:Offering|OfferingSnapshot):OfferingSnapshot {
   const {id,schoolId,dishId,dishName,stallId,stallName,campusId,campusName,canteenId,canteenName,floorId,floorLabel,pricingMode,pricingNote,price,currency,availability,imageUrl}=offering;
   return {id,schoolId,dishId,dishName,stallId,stallName,campusId,campusName,canteenId,canteenName,floorId,floorLabel,pricingMode,price:pricingMode==='variable'?null:price,currency,availability,...(pricingMode==='variable'&&pricingNote ? {pricingNote}: {}),...(imageUrl ? {imageUrl}: {})};
@@ -244,6 +252,32 @@ export async function recordManualLocalMeal(input:{id:string;schoolId:string;occ
 }
 export async function readHistory(schoolId:string):Promise<LocalMeal[]> {
   return (await (await database()).getAll('meals')).filter(row=>row.schoolId===schoolId).sort((a,b)=>b.occurredAt.localeCompare(a.occurredAt));
+}
+/**
+ * Writes validated local entries in one transaction. Existing ids and occupied keys are
+ * skipped, so an import can never replace a record already on this device.
+ */
+export async function importLocalHistory(schoolId:string, entries:LocalMealImport[]):Promise<{imported:number;duplicates:number;total:number}> {
+  for(const entry of entries) if(!entry.id || entry.snapshot.schoolId!==schoolId || !Number.isFinite(Date.parse(entry.occurredAt))) throw new Error('Invalid imported meal');
+  const db=await database(); const transaction=db.transaction('meals','readwrite');
+  const occupiedKeys=new Set<string>(); const existingIds=new Set<string>();
+  let cursor=await transaction.store.openCursor();
+  while(cursor){
+    occupiedKeys.add(String(cursor.key));
+    if(cursor.value.schoolId===schoolId) existingIds.add(cursor.value.id);
+    cursor=await cursor.continue();
+  }
+  let imported=0; let duplicates=0;
+  for(const entry of entries){
+    const key=`${namespace(schoolId)}:manual:${entry.id}`;
+    if(existingIds.has(entry.id) || occupiedKeys.has(key)) { duplicates++; continue; }
+    const manual='offering' in entry.snapshot && entry.snapshot.offering===null;
+    const value:LocalMeal={id:entry.id,schoolId,occurredAt:new Date(entry.occurredAt).toISOString(),recordedAt:new Date().toISOString(),provenance:'anonymous-local',...(manual?{source:'manual' as const,syncStatus:'local' as const}:{}),snapshot:entry.snapshot};
+    await transaction.store.put(value,key);
+    occupiedKeys.add(key); existingIds.add(entry.id); imported++;
+  }
+  await transaction.done;
+  return {imported,duplicates,total:entries.length};
 }
 
 export function isLocalHistoryMeal(meal: LocalMeal, schoolId: string) {

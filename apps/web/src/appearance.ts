@@ -3,7 +3,7 @@ export type Accent = 'jade' | 'ocean' | 'iris' | 'amber' | 'rose' | 'graphite';
 export type TextSize = 'standard' | 'larger' | 'largest';
 export type AppearancePreferences = { appearance: Appearance; accent: Accent; textSize: TextSize };
 
-const APPEARANCE_KEY = 'eat-wishtoday.appearance.v1';
+export const APPEARANCE_STORAGE_KEY = 'eat-wishtoday.appearance.v1';
 export const DEFAULT_APPEARANCE: AppearancePreferences = { appearance: 'system', accent: 'jade', textSize: 'standard' };
 
 export function parseAppearancePreferences(value: string | null): AppearancePreferences {
@@ -22,7 +22,7 @@ export function resolveTheme(appearance: Appearance, prefersDark: boolean): 'lig
 }
 
 export function readAppearancePreferences(): AppearancePreferences {
-  try { return parseAppearancePreferences(localStorage.getItem(APPEARANCE_KEY)); }
+  try { return parseAppearancePreferences(localStorage.getItem(APPEARANCE_STORAGE_KEY)); }
   catch { return DEFAULT_APPEARANCE; }
 }
 
@@ -40,7 +40,7 @@ function applyAppearancePreferences(preferences: AppearancePreferences): void {
 }
 
 export function saveAppearancePreferences(preferences: AppearancePreferences): void {
-  localStorage.setItem(APPEARANCE_KEY, JSON.stringify(preferences));
+  localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(preferences));
   applyAppearancePreferences(preferences);
 }
 
@@ -49,8 +49,13 @@ export function initializeAppearance(): () => void {
     const preferences = readAppearancePreferences();
     if (preferences.appearance === 'system') applyAppearancePreferences(preferences);
   };
+  // Other tabs keep their own resolved theme; a storage event carries their saved choice.
+  const applyFromStorage = (event: StorageEvent) => {
+    if (event.key === APPEARANCE_STORAGE_KEY) applyAppearancePreferences(parseAppearancePreferences(event.newValue));
+  };
   applyAppearancePreferences(readAppearancePreferences());
   const media = window.matchMedia('(prefers-color-scheme: dark)');
   media.addEventListener('change', applySaved);
-  return () => media.removeEventListener('change', applySaved);
+  window.addEventListener('storage', applyFromStorage);
+  return () => { media.removeEventListener('change', applySaved); window.removeEventListener('storage', applyFromStorage); };
 }
