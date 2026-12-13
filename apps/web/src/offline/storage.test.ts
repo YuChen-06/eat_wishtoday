@@ -101,14 +101,27 @@ describe('storage failure messages', () => {
 });
 
 describe('persistence requests', () => {
-  it('asks the browser only once and never blocks the write', () => {
+  it('shares one in-flight request and never blocks the write', async () => {
     const persist = vi.fn().mockResolvedValue(true);
     const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
     Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { storage: { persist } } });
     try {
-      requestPersistentStorage();
-      requestPersistentStorage();
+      const first = requestPersistentStorage();
+      const second = requestPersistentStorage();
+      expect(second).toBe(first);
+      await expect(first).resolves.toBe(true);
       expect(persist).toHaveBeenCalledTimes(1);
+    } finally {
+      if (original) Object.defineProperty(globalThis, 'navigator', original);
+      else Reflect.deleteProperty(globalThis, 'navigator');
+    }
+  });
+
+  it('reports unsupported storage without throwing', async () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {} });
+    try {
+      await expect(requestPersistentStorage()).resolves.toBeNull();
     } finally {
       if (original) Object.defineProperty(globalThis, 'navigator', original);
       else Reflect.deleteProperty(globalThis, 'navigator');

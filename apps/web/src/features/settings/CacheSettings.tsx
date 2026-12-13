@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Database, HardDrive, RefreshCw } from 'lucide-react';
 import { formatMealMoment } from '../../school-time';
-import { clearPublicCaches, formatBytes, readStorageSummary, requestPersistentStorage, type StorageSummary } from './cache-management';
+import { clearPublicCaches, formatBytes, readStorageSummary, type StorageSummary } from './cache-management';
+import { requestPersistentStorage } from '../../offline/storage';
 import { SettingsRow } from './SettingsRow';
 
 type Message = { kind: 'info' | 'note' | 'error'; text: string };

@@ -26,10 +26,6 @@ export async function readStorageSummary(): Promise<StorageSummary> {
   return { usage, quota, persisted };
 }
 
-export async function requestPersistentStorage(): Promise<boolean | null> {
-  try { return (await navigator.storage?.persist?.()) ?? null; } catch { return null; }
-}
-
 export function formatBytes(value: number | null): string {
   if (value === null || !Number.isFinite(value) || value < 0) return '';
   const units = ['B', 'KB', 'MB', 'GB'];
