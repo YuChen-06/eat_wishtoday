@@ -117,6 +117,14 @@ pilot.
 
 ## Verification log
 
+### 2026-12-13 — Native sheet, grouped Settings and PWA cache release
+
+- Web and API run the same approved `main` revision; the public catalog still serves 168 enabled offerings.
+- Result sheet uses the Base UI drawer with real swipe/grabber/backdrop/Escape dismissal; desktop is centred. Settings and About load on demand; the initial client entry is about 390 KB raw instead of 552 KB.
+- IndexedDB v4 keeps meals/preferences/decisions, removes only the unused favorites store and bounds old superseded decisions. Public media is no longer written to Cache Storage; the legacy image cache is deleted on activation.
+- Response headers verified: HTML `no-cache`/DYNAMIC, `/sw.js` `no-store`/BYPASS, hashed assets `immutable`/HIT, public API JSON DYNAMIC with Brotli, Admin/anonymous boundaries unchanged.
+- Cloudflare Cache Rules, Analytics and R2 could not be inspected or changed with the available credentials; no Cloudflare configuration was altered.
+
 ### 2026-12-13 — Open-source readiness deployment
 
 - Web and API run the same approved `main` revision; `/api/v1/runtime` and the
