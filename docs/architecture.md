@@ -1,4 +1,8 @@
-# Confirmed architecture
+# Architecture
+
+The running system is a React/Vite PWA and a TypeScript/Fastify modular API backed by PostgreSQL. The Admin is the same Web app under `/admin`. This page describes the current implementation; superseded product plans and the reasons behind accepted choices are in [decisions](decisions.md).
+
+## Runtime
 
 ```mermaid
 flowchart TB
@@ -14,79 +18,116 @@ flowchart TB
   A --> LOG["append-only events"]
 ```
 
-The diagram is an orientation aid; route schemas, domain modules, and deployment files remain the source of truth.
+The diagram is an orientation aid; route schemas, domain modules and deployment files remain the source of truth.
 
-The current application is a TypeScript/Fastify modular API and React/Vite Web client backed by PostgreSQL. The Admin password service uses Better Auth sessions; application-owned school checks and scoped RBAC authorize Admin operations. Private browser state stays in IndexedDB. PostgreSQL stores catalog, accounts, audit and media metadata; binary media objects live behind `MediaStorage` and are intentionally unconfigured in this repository.
+The Web client keeps private browser state in IndexedDB and reads public JSON from the API. PostgreSQL stores the catalog, accounts, audit and media metadata. Binary media objects sit behind the `MediaStorage` boundary described below.
 
-## Product and domain boundaries
+## Domain model
 
-The student MVP prioritizes anonymous meal decisions, campus menu browsing, and device-local meal history. Student accounts, favorites, ratings, feedback, sharing, and cloud sync are outside the student Web experience. Retained historical rows in PostgreSQL are not exposed through a student API.
+School → Campus → Canteen → Floor → Stall. A Dish is a durable catalog asset sold through an Offering at a Stall. An Offering carries status, optional effective-dated weekly supply hours and date exceptions, and a price mode:
 
-- The product is a mobile-first PWA with an independent API.
-- One deployment serves one school by default, while the domain must support future multi-school hosting. Students select their campus on the device. Campus selection scopes the menu and draw, while Admin permissions use stored scope grants.
-- School contains Campus, Canteen, Floor and Stall in that order. Administration must support creation, editing, sibling ordering and enable/disable for each resource level.
-- Dish is a durable asset sold at multiple Stalls. The sales relationship must express current price, sale status, dates/times and stall-specific information. Price history must preserve historical facts. Stalls and dishes both need images, especially stall photos for wayfinding.
-- Draw, acceptance and actual meal recording are different actions. Redraws are unlimited. Daily exclusions support Dish and Stall; recent meals may reduce weights but must not themselves exhaust candidates.
-- Decide defaults to every canteen in the current campus. Explore filters stay local to Explore. The explicit canteen handoff carries only that canteen into Decide, and leaving Decide restores the default scope.
-- The student Web keeps meal snapshots in IndexedDB, including a saved price when known. Students can record a decision, add a past meal from the catalog or enter its name, and edit or delete their local records. Settings clears this school's anonymous history and pending decisions in one transaction. Campus and daily exclusions have a separate reset.
+- `fixed` Offerings keep a `PriceHistory` of effective intervals.
+- `variable` Offerings carry an optional `pricingNote`, such as a unit price.
 
-## Approval boundary
+Prices are decimal strings paired with a currency. Dishes, Stalls and Offerings can have typed media links with order, cover flag and alt text. Announcements are school- or campus-scoped records with an enabled time window, revision, audit event and optional internal call to action.
 
-New draws and first confirmations check the selected campus and canteen scope, active catalog, daily exclusions, and supply status at the time of the action. Enabled offerings with open or unknown hours qualify. The public API filter `available=true` requires confirmed availability. The student app rechecks the result against the latest catalog loaded on the device, including the saved menu offline. It rejects removed or unavailable offerings and saves the current eligible snapshot. Recording an already confirmed choice and entering a past meal are separate actions.
+Historical `auth_*`, favorite, rating, submission and meal rows remain in PostgreSQL, but no student route reads them.
 
-Decide accepts a canteen link from Explore when the canteen appears in the selected campus catalog, including when its offerings are currently unavailable. Changing campuses clears the scope. If a live catalog confirms that a linked canteen is absent, Decide clears the query and uses all canteens.
+## Student app
 
-Development preview uses `npm run preview` against a dedicated synthetic database. Preview binds loopback by default. The public deployment targets `https://eat.ychub.xyz` through Cloudflare Tunnel. Admin mutations require the exact `BETTER_AUTH_URL` origin and the production password session uses Secure, HttpOnly cookies. Cloudflare Access is an additional entry policy; when enabled, the API verifies the Access JWT and maps its verified email to an application admin.
+The student shell has a campus selector, a Settings shortcut, and Decide, Explore and History navigation. Phones show a bottom navigation with safe-area padding; wide screens show a side rail. Student pages read public JSON and load History from IndexedDB. History can retry a local read separately from the catalog.
 
-Student API JSON requests use `credentials: 'omit'`. Admin uses its own access gate and cookie namespace, with session and private responses marked `no-store`. Cloudflare Access takes precedence; password authentication remains an explicit fallback flag during rollout. Its provisioning command creates a school-bound application user and grant, and `scripts/grant-access-admin.mjs` maps an Access email to that user. The API resolves current permission and scope from the application database. See [credential operations](admin-credential-operations.md).
+Draw results use a Base UI Drawer bottom sheet on phones: swipe down, the grabber, the backdrop and Escape all close it. Desktop renders the same content as a centred dialog.
 
-## API and runtime conventions
+### Decide and availability
 
-Fastify route schemas are the API contract source and generate `docs/openapi.json`; Admin Better Auth routes under `/api/admin-auth/*` are intentionally outside `/api/v1`. Public and Admin responses are explicit route DTOs. IDs are UUID strings in camelCase fields such as `schoolId` and `campusId`. Instants use offset-aware ISO timestamps; date-only fields use `YYYY-MM-DD` and are interpreted in the School IANA time zone. Price amounts are decimal strings paired with a currency. Mutable resources expose an integer `revision` and use quoted `ETag`/`If-Match` for optimistic concurrency. Growing lists use bounded `limit` and opaque `nextCursor`. Catalog lifecycle uses `enabled` plus nullable `archivedAt`; domain statuses remain specific to their resource. Web JSON calls use one thin request client for credentials, JSON headers, RFC 9457 detail extraction, ETags, and catalog-cache metadata; domain API modules keep explicit operations and DTOs.
+Decide draws a weighted random meal from the selected campus, optionally narrowed to one canteen. Redraws are unlimited. Daily exclusions cover Dishes and Stalls; recent meals only reduce weight and never exhaust the candidate pool.
 
-`npm run preview` applies incremental migrations and starts API/Web under the owned launcher. This development host uses loopback binding; the API remains same-origin behind Vite, and `/admin` is the same Web app. Admin Better Auth trusts only the exact configured `BETTER_AUTH_URL` origin, keeps Origin/CSRF checks enabled, and uses Secure cookies when HTTPS is configured. Runtime/build identity and non-production DB fingerprint remain available for smoke checks. Vite allows only IP/localhost hosts plus the configured Auth hostname. Public HTTPS access is provided by the Docker Compose origin and Cloudflare Tunnel described in `docs/deployment-cloudflare.md`; the development preview is not exposed.
+Enabled Offerings with open or unknown supply hours are eligible. Disabled or archived catalog hierarchy, known closures and daily exclusions are not. Explore can hand a canteen to Decide even when its Offerings are currently unavailable; changing campus clears that scope, and a catalog that confirms the canteen is absent clears the query.
 
-The runnable application is a React/Vite PWA, Fastify modular API, Drizzle migrations, and PostgreSQL. The student experience has no identity provider. Historical `auth_*`, favorite, rating and meal rows remain in PostgreSQL with their original constraints, but no student session, profile or cloud-history route reads them.
+The API checks current eligibility when a result is accepted. The Web app rechecks the result against the latest catalog on the device, including a saved menu offline, and rejects removed or unavailable Offerings. Recording an already confirmed choice and adding a past meal are separate actions.
 
-Admin uses the existing React/Radix/token stack with a desktop-first persistent operations rail that can collapse to a locally remembered icon rail, a command bar, and server-cursor tables; catalog pages keep domain-owned filters, actions and validation. Select, appearance Popover, and row ActionMenu use Radix primitives; the one student-app exit remains in the sidebar. Data Quality is computed from current PostgreSQL catalog state, scoped by `catalog.read`, and returns only explicit findings: active Offering without a current price, Offering below a disabled/archived parent, missing Offering/Dish image fallback, Stall without wayfinding media, and active Dish without an Offering under active parents. Missing schedules are not flagged because schedules are not universally required by the current contract. Audit reads require `catalog.audit.read`; school and campus/canteen/stall grant scope apply to each event. Admin write transactions insert safe audit summaries before commit, so audit failure rolls back the business mutation. Audit event metadata excludes raw bodies, secrets, and full-row snapshots.
+### Explore and detail
 
-Application authorization stays separate from Better Auth identity: School/Campus/RBAC are application-owned, provider identity grants no role, and catalog access requires a stored scoped grant. Current Admin supports Campus, Canteen, Floor, Stall, Dish, and Offering with scoped cursor pagination, archival, revision preconditions, append-only price history, effective-dated weekly schedules, date exceptions, and typed media associations. Catalog listing accepts a per-resource whitelist of `sort` keys (`-` for descending) and binds the sort into the keyset cursor; Offering rows include Dish/Stall/Canteen names and the current price. Bulk catalog edits are all-or-nothing, report every stale revision in a `412` problem, and bump the school catalog revision once. Offering availability is also readable as one aggregate first page of prices, schedules, and exceptions. Announcement queues use keyset cursors, and announcements can be archived while public listings exclude archived records. Admin provides desktop-first catalog workspaces, actionable school/scope-filtered Data Quality checks, and transaction-coupled append-only audit events; Offering Dish/Stall parent relations are immutable after creation and are shown with readable catalog names instead of editable UUID fields; grants remain ops-bootstrapped with no self-service grant UI. Fastify route schemas generate the checked OpenAPI contract. Production row-level security and object storage remain release-readiness work.
+Explore searches the campus menu and shows continuous prices and stall locations. The detail view shows dish, stall, location, price, known supply status, variable-price notes and window photos when present. Missing displayed prices read “价格待补”. A saved Offering snapshot remains openable when the current catalog entry is unavailable; the view distinguishes loading, a failed read with unconfirmed availability, and a confirmed 404.
 
-The student shell has a campus selector, a Settings shortcut, and labeled Decide, Explore and History links. Draw results use a Base UI Drawer bottom sheet on phones: swipe down, the grabber, the backdrop and Escape all close it, while desktop renders the same content as a centred dialog. Settings uses grouped full-row sections for appearance, data/storage and About, with JSON history transfer, catalog-only cache management and a real build revision. The links sit at the bottom on phones, with a compact selected icon and safe-area padding, and move to a side rail on wide screens. Radix controls and native dialogs use shared semantic light/dark colors and explicit loading, empty, error and stale states. Student pages fetch public JSON and load History from IndexedDB. History can retry a local read separately from the catalog. The Web JSON client distinguishes RFC 9457 HTTP problems (`ApiError`) from fetch or response-body transport failures (`TransportError`), reports invalid successful JSON, retains HTTP status when error decoding fails, and lets aborts pass through. Admin checks its own session.
+Public bootstrap and list responses read the catalog revision and rows in one read-only `REPEATABLE READ` transaction. List cursors bind the revision and evaluation time across requests. The Web app recalculates supply hours from schedules, refreshes prices when the page returns to the foreground, and refreshes every five minutes while visible and online. When it falls back to saved menu data, it identifies the snapshot and asks students to confirm price and supply at the window.
 
-Appearance is stored locally and includes system/light/dark mode, three text sizes and six accent families. The light and dark schemes share neutral colors across accents. Accent tokens control primary actions, selection and focus. Status colors remain meaning-based. The startup script applies preferences before React, follows OS mode changes in system mode, and updates browser `color-scheme` and `theme-color`.
+### Device-local history
 
-Student Offering detail reads the public school catalog record and its media. History can open a saved Offering snapshot when the current catalog record is unavailable. The student detail distinguishes loading, a failed read with unconfirmed availability, and a confirmed 404.
+Meal records live in IndexedDB with their original snapshots, including a known price. Students can record a confirmed draw, add a past meal from the catalog or by name, correct the time, edit or delete a record, and clear this school's history in one transaction. Only manually recorded meals can switch to another Offering. History never syncs to the server.
 
-Catalog media metadata lives in PostgreSQL; image bytes stay behind `MediaStorage`. The implemented development adapter stores normalized WebP files under ignored `.local/media`; production storage is intentionally unconfigured and media writes/reads return service unavailable until a provider is selected. Typed `DishMedia`, `StallMedia`, and `OfferingMedia` links carry order, cover, and alt text. Offering detail prefers Offering images, falls back to Dish images, and shows Stall wayfinding images separately. Admin upload is limited to scoped catalog editors; removing a link preserves the shared Media record and bytes.
+History can be exported and imported as versioned JSON with strict size and schema validation, a preview, stable-ID dedupe and no overwrite. Import is local only.
 
-Public GET routes remain unthrottled; Admin sign-in applies its own per-IP and per-account limits. Rate-limit errors use the existing RFC 9457 response boundary. Fastify trusts no proxy by default; preview config may trust only explicit exact proxy IPs, and Vite appends the connecting peer before forwarding API calls.
+### Offline, storage and updates
 
-Catalog menu import/export uses one school- and RBAC-scoped human-oriented CSV contract: `schemaVersion,campusName,canteenName,floorName,stallName,stallId,dishKey,dishName,pricingMode,price,currency,enabled` (`schemaVersion=1`). Stall IDs provide stable identity; hierarchy names are checked as readable context. The server-generated template is grant-scoped and pre-fills hierarchy context; blank menu rows are ignored. UTF-8 BOM and spreadsheet-formula protection are used. Upload is limited to 2 MiB, 500 data rows, and 16 KiB per record. Preview is read-only; generated context-only rows with both Dish fields blank are ignored, while partly filled rows remain validation errors. Commit reparses the exact digest and revision under a transaction, preserves price history, increments catalog revision once, and writes per-Stall audit events atomically. Export includes active authorized rows and is capped at 2,000 items; media, schedules, exceptions, users, and grants are excluded.
+IndexedDB schema v4 keeps `preferences`, `catalog`, `bootstrap`, `acceptances` and `meals`. The upgrade removes the unused `favorites` store, prunes decisions superseded or cancelled more than 30 days ago, and preserves active decisions, meals and preferences. The client shares one connection, closes it when another tab needs an upgrade, fails a blocked upgrade after a short grace period, and requests persistent storage after the first successful meal or acceptance write.
 
-Each `Offering` has `pricingMode` (`fixed` or `variable`). Missing current prices are Data Quality findings for fixed Offerings. Single, batch and CSV edits preserve historical intervals. Switching to variable closes the current interval after the operator resolves any future price plan.
+The service worker caches only complete public catalog JSON, bounded to seven days and 36 entries. Media, Admin, auth and private responses stay outside Cache Storage, and navigation fallback excludes `/api`, `/admin` and `/auth`. A new service worker activates immediately; local data survives releases.
 
-Bootstrap and each public list response read the catalog revision and rows in one read-only `REPEATABLE READ` transaction, including all internal batches. List cursors bind the revision and evaluation time across requests. The student Web recalculates supply hours from schedules and refreshes prices on return to the foreground and every five minutes while visible and online. When it uses saved menu data, it identifies the snapshot and asks students to confirm prices and supply at the window.
+### Appearance
 
-Historical submission rows remain in PostgreSQL for fixture and data-retention purposes. Student submission routes and Admin moderation routes are removed; Admin announcements remain.
+Appearance is local and offers system, light or dark mode, three text sizes and six accent families. Light and dark share neutral surfaces; accent tokens control primary actions, selection and focus, while status colors stay meaning-based. A startup script applies preferences before React loads and updates browser `color-scheme` and `theme-color`, following OS changes in system mode.
 
-The student list, result and detail show the dish, stall, location and price. Current detail shows known supply status and includes window photos when present. Variable prices show `pricingNote` when supplied. Missing displayed prices say “价格待补”.
+Settings is a grouped list. Cache management refreshes the catalog and clears only app-owned public caches and catalog snapshots; it never clears history, theme or preferences. About shows the real build revision and links to the README, source, GitHub Star and the retained MIT attribution.
 
-Announcements are school- or campus-scoped records with an enabled time window, revision, audit, optional internal CTA, and a `dismissible` flag. Decide and Explore show the active announcement collapsed and render no placeholder when none is active. Dismissal is local to the announcement ID and revision. New CTAs can target Explore, History, and Offering detail. Existing announcements with retired destinations display their text. Admin previews the edited fields. `npm run ops -- ... --json --school <uuid>` is a bounded read-only inspection CLI that requires an explicit school when multiple schools exist.
+## Admin
 
-Ordinary menu maintenance starts from an existing Stall and creates Dish + Offering + optional fixed price transactionally. Precise supply schedules and date exceptions remain available in advanced Offering controls rather than the common entry path.
+The Admin is a desktop-first operations workspace in the same React app: a persistent rail that collapses to a locally remembered icon rail, a command bar, and server-cursor tables. Catalog pages keep domain-owned filters, actions and validation.
 
-Device-local MealLog records keep their original snapshots. Owners can correct the occurred time, replace the Offering only for manually recorded meals, and delete a record; clearing history remains a school-scoped IndexedDB transaction. The anonymous Web does not synchronize this history to the server.
+### Catalog operations
 
-The synthetic preview catalog contains 135 catalog-fixture Offerings, 92 Dishes and 33 Stalls, alongside the base boundary fixture. Eighteen Offerings have school-local 17:00–23:00 schedules; half-open schedule intervals mean 22:59 is available and 23:00 is closed. Historical rating, favorite and meal rows remain in the fixture for migration coverage; the student Web does not read them. The fixture remains insert-only, so re-seeding adds missing rows without replacing developer-managed data.
+Admin manages Campus, Canteen, Floor, Stall, Dish and Offering with scoped cursor pagination, archival, revision preconditions, append-only price history, effective-dated weekly schedules, date exceptions and typed media. List endpoints accept a per-resource whitelist of `sort` keys; the sort is bound into the keyset cursor, and Offering rows include Dish, Stall and Canteen names plus the current price.
 
-Student typography uses semantic page, heading, card-title, body, secondary, label and price tokens over system fonts. Light and dark modes share neutral surfaces and six accent families with Admin and portal controls. The startup script reads local appearance and text size before the app loads. History uses a per-record action menu and confirms deletion. Historical detail retains the saved Offering snapshot when the live entry is unavailable.
-## Development runtime and authentication
+Offering availability is readable as one aggregate page of prices, schedules and exceptions. Bulk catalog edits are all-or-nothing, report every stale revision in a `412` problem and bump the school catalog revision once. Offering Dish/Stall parent relations are immutable after creation and display readable names instead of editable UUIDs.
 
-`npm run preview` loads `.env`, builds the Web bundle with production semantics (including Service Worker registration), applies incremental PostgreSQL migrations, and starts the API and Vite preview under one owned launcher. The API remains in its configured development environment. `PREVIEW_HOST` defaults to loopback. Setting it to `0.0.0.0` deliberately exposes anonymous development browsing on all interfaces; reachability is governed by host firewall, NAT, and network policy. Vite keeps strict port behavior and allows only IP/localhost hosts plus the exact host configured by `BETTER_AUTH_URL`.
+Menu CSV import and export use one school- and grant-scoped contract with `schemaVersion,campusName,canteenName,floorName,stallName,stallId,dishKey,dishName,pricingMode,price,currency,enabled`. Stall IDs provide stable identity; hierarchy names are readable context. Upload is limited to 2 MiB, 500 data rows and 16 KiB per record, and protects against spreadsheet formulas. Preview is read-only. Commit reparses the exact digest and revision under a transaction, preserves price history, increments the catalog revision once and writes per-Stall audit events atomically. Export includes active authorized rows and is capped at 2,000 items; media, schedules, exceptions, users and grants are excluded.
 
-The Admin service requires an exact `BETTER_AUTH_URL` origin and keeps Origin/CSRF checks enabled. Development uses the localhost preview origin; the public pilot uses `https://eat.ychub.xyz`. Production requires HTTPS and rejects HTTP/loopback origins. Student reads carry no session.
+Data Quality is computed from current PostgreSQL catalog state, scoped by `catalog.read`. It reports active Offerings without a current fixed price, Offerings below a disabled or archived parent, missing Offering/Dish image fallbacks, Stalls without wayfinding media, and active Dishes without an Offering under active parents. Missing schedules are not flagged.
 
-The public runtime diagnostic returns Web/API build identity and a short hash of the database target only in development. It contains no URL, credentials, host name, or filesystem path. `npm run dev:doctor` checks package runtime versions, local environment shape, local DB/migrations/fixture, listener binding, preview revision/target agreement, configured HTTPS Admin origin reachability, and the exact Admin origin without printing secrets.
+### Audit and announcements
 
-Development services are PostgreSQL in Compose. PostgreSQL keeps a named volume and loopback-only port. No new proxy, database, or deployment service is introduced.
+Audit reads require `catalog.audit.read`, and school and campus/canteen/stall grant scope apply to each event. Admin write transactions insert safe audit summaries before commit, so an audit failure rolls back the business mutation. Event metadata excludes raw bodies, secrets and full-row snapshots.
+
+Announcement queues use keyset cursors; announcements can be archived, and public listings exclude archived records. Decide and Explore show an active announcement collapsed and render nothing when none is active. Dismissal is local to the announcement ID and revision. Admin previews edited announcement fields.
+
+`npm run ops -- ... --json --school <uuid>` is a bounded read-only inspection CLI that requires an explicit school when multiple schools exist.
+
+### Authentication and authorization
+
+Students have no identity provider. Admin uses one of two independent entry modes:
+
+- **Cloudflare Access** for the public deployment. When `CF_ACCESS_ENABLED=true`, the API verifies `Cf-Access-Jwt-Assertion` with `jose` against the team JWKS, including issuer, audience, expiry and not-before, and requires an email claim. A verified email authorizes an admin only through `admin_access_identities` mapped to an active application user with a live grant. Edge email headers never establish identity.
+- **Password login** under `/api/admin-auth/*`, using Better Auth sessions. It stays available while `ADMIN_PASSWORD_AUTH_ENABLED=true`.
+
+Access takes precedence: a present but invalid Access JWT is rejected even when a valid password cookie exists, and misconfigured Access never falls back. A missing Access JWT may use password login while the flag is enabled. Both modes resolve the same application user, school scope and catalog grant; the resolved user id is the audit actor. Access management is documented in [Admin credential operations](admin-credential-operations.md).
+
+Admin mutations require the exact `BETTER_AUTH_URL` origin and the `Sec-Fetch-Site` check. Password sessions use HttpOnly Secure cookies. `/api/admin-access/session` returns `204` for an authorized principal, `401` without a valid identity, and `403` for a valid identity without a mapping or live grant; these responses use `no-store`. Application authorization is independent of provider identity: School, scoped RBAC and grants live in the application database. Grants are created by operations commands; there is no self-service grant UI.
+
+PostgreSQL row-level security is not enabled; authorization is enforced by the API. See [authentication](authentication.md) for the entry policy and environment variables.
+
+## API conventions
+
+Fastify route schemas are the contract source and generate `docs/openapi.json`; `npm run api:check` enforces freshness. Public and Admin responses are explicit route DTOs. IDs are UUID strings in camelCase fields such as `schoolId`; instants use offset-aware ISO timestamps; date-only fields use `YYYY-MM-DD` in the School IANA time zone. Mutable resources expose an integer `revision` and use quoted `ETag`/`If-Match` for optimistic concurrency. Growing lists use bounded `limit` and an opaque `nextCursor`. Catalog lifecycle uses `enabled` plus nullable `archivedAt`, while domain statuses stay specific to their resource.
+
+Errors use RFC 9457 problem responses. The Web JSON client distinguishes HTTP problems (`ApiError`) from fetch or response-body transport failures (`TransportError`), reports invalid successful JSON, retains HTTP status when error decoding fails, and passes aborts through. Student JSON requests for public bootstrap, catalog and announcements use `credentials: 'omit'`. Admin responses are private and marked `no-store`, and Admin uses its own cookie namespace.
+
+Public GET routes are unthrottled. Admin sign-in applies per-IP and per-account limits. Fastify trusts no proxy by default; preview configuration may trust only explicit proxy IPs, and Vite appends the connecting peer before forwarding API calls.
+
+## Media
+
+Media metadata lives in PostgreSQL; image bytes stay behind `MediaStorage`. The development adapter stores normalized WebP files under ignored `.local/media`. A production provider is not configured, so media writes and reads return `503` until one is selected.
+
+Admin upload is limited to scoped catalog editors. Removing a link preserves the shared Media record and bytes. Offering detail prefers Offering images, falls back to Dish images, and shows Stall wayfinding images separately.
+
+## Deployment and development
+
+Production uses Docker Compose with nginx, PostgreSQL and a Cloudflare Tunnel profile; see [Docker deployment](deployment-docker.md) and [Cloudflare deployment](deployment-cloudflare.md). The nginx listener for the Tunnel connector sits inside the Web container's network namespace, so per-client Admin login throttling sees the direct peer.
+
+`npm run preview` loads `.env`, builds the Web bundle with production semantics including service-worker registration, applies incremental migrations, and starts the API and Vite preview under one owned launcher. `PREVIEW_HOST` defaults to loopback; setting it to `0.0.0.0` deliberately exposes anonymous development browsing on all interfaces. Vite keeps strict port behavior and allows only IP/localhost hosts plus the exact `BETTER_AUTH_URL` host.
+
+The public runtime diagnostic returns Web/API build identity and a short hash of the database target only in development; it contains no URL, credentials, host name or filesystem path. `npm run dev:doctor` checks runtime versions, environment shape, the local database and migrations, listener binding, preview revision agreement and the configured Admin origin without printing secrets.
+
+## Not in the current implementation
+
+There is no student identity, account, favorite, rating, review, submission, sharing or cloud-history surface. Public discovery, rankings and off-campus places are not planned.
