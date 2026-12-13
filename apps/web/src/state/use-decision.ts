@@ -4,7 +4,7 @@ import type { BootstrapResponse, Offering } from '@eat/contracts';
 import { availabilityAt, drawCandidate, filterCandidates } from '@eat/decision-engine';
 import { addDailyExclusion, currentExclusions } from '../offline/personal-exclusions';
 import { randomUuid } from '../offline/random-uuid';
-import { acceptLocal, readActiveAcceptance, type LocalAcceptance, type Preferences } from '../offline/storage';
+import { acceptLocal, readActiveAcceptance, storageFailureMessage, type LocalAcceptance, type Preferences } from '../offline/storage';
 import { decisionCanteenForRoute } from '../decision-scope';
 import { buildDecisionReel, drawReelDelays, rerollReelDelays } from '../decision-reel';
 import type { HistoryEntry } from '../ProductScreens';
@@ -44,7 +44,7 @@ export function useDecision({ bootstrap, preferences, offerings, now, history, u
     if (!schoolId) return;
     let active = true;
     void readActiveAcceptance(schoolId, timezone).then(saved => { if (active) setAcceptance(saved); })
-      .catch(() => { if (active) onError('无法读取本机的待记录决定。'); });
+      .catch((failure: unknown) => { if (active) onError(storageFailureMessage(failure, '无法读取本机的待记录决定。')); });
     return () => { active = false; };
   }, [schoolId, timezone, onError]);
   function candidatesAt(at: Date, evaluated: Offering[]) {
@@ -109,7 +109,7 @@ export function useDecision({ bootstrap, preferences, offerings, now, history, u
     if (!eligible) { onError('这道菜当前不可选，请再抽一次或查看菜单。'); return; }
     setSaving(true); onError(null);
     try { const saved = await acceptLocal({ schoolId: bootstrap.school.id, sessionId, offering: eligible }); setResult(eligible); setAcceptance(saved); onNotice('已决定，吃过后记得记录这餐。'); }
-    catch { onError('无法保存决定，请检查本机存储后重试。'); }
+    catch (failure) { onError(storageFailureMessage(failure, '无法保存决定，请检查本机存储后重试。')); }
     finally { setSaving(false); }
   }
   async function recordMeal() {
@@ -120,7 +120,7 @@ export function useDecision({ bootstrap, preferences, offerings, now, history, u
       setAcceptance(null); setResult(null); setSheetOpen(false);
       onNotice('用餐记录已保存。');
       navigate('/history');
-    } catch { onError('无法保存用餐记录，请检查本机存储后重试。'); }
+    } catch (failure) { onError(storageFailureMessage(failure, '无法保存用餐记录，请检查本机存储后重试。')); }
     finally { setSaving(false); }
   }
   async function exclude(kind: 'dish' | 'stall', offering: Offering) {
@@ -128,7 +128,7 @@ export function useDecision({ bootstrap, preferences, offerings, now, history, u
     try {
       const next = addDailyExclusion(preferences, bootstrap.school.timezone, bootstrap.school.id, offering, kind);
       if (!await updatePreferences(next)) { onError('无法保存今日排除，请检查本机存储后重试。'); return; }
-    } catch { onError('无法保存今日排除，请重试。'); return; }
+    } catch (failure) { onError(storageFailureMessage(failure, '无法保存今日排除，请重试。')); return; }
     onError(null); setSheetOpen(false); setResult(null); onNotice(kind === 'dish' ? '今天不选这道菜。' : '今天不选这个窗口。');
   }
   const shownResult = rolling && reel ? reel.items[reelIndex] : result;

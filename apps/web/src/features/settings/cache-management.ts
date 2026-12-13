@@ -8,7 +8,8 @@ export type StorageSummary = { usage: number | null; quota: number | null; persi
 
 export async function clearPublicCaches(schoolId: string): Promise<void> {
   if (typeof caches !== 'undefined' && typeof caches.delete === 'function') {
-    await Promise.all(PUBLIC_CACHE_NAMES.map(name => caches.delete(name).catch(() => false)));
+    // A missing cache resolves false and is already clean. A rejected delete is a real failure.
+    await Promise.all(PUBLIC_CACHE_NAMES.map(name => caches.delete(name)));
   }
   await clearCatalogCache(schoolId);
 }
