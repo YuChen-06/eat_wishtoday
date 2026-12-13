@@ -36,24 +36,19 @@ async function main() {
   if (!supportedNode) failures.push('Node version');
   if (!supportedNpm) failures.push('npm version');
 
-  const keys = ['DATABASE_URL', 'SCHOOL_ID', 'BETTER_AUTH_URL', 'BETTER_AUTH_SECRET', 'AUTH_TRUSTED_ORIGINS'];
-  if (process.env.HENAU_ADMIN_SIGN_IN === 'true') keys.push('HENAU_CLIENT_ID', 'HENAU_CLIENT_SECRET');
+  const keys = ['DATABASE_URL', 'SCHOOL_ID', 'BETTER_AUTH_URL'];
   for (const key of keys) {
     const present = Boolean(process.env[key]);
     report(`environment ${key}`, present);
     if (!present) failures.push(`${key} missing`);
   }
-  const secretOk = (process.env.BETTER_AUTH_SECRET?.length ?? 0) >= 32;
-  report('Better Auth secret length', secretOk);
-  if (!secretOk) failures.push('Better Auth secret invalid');
   if (process.env.NODE_ENV !== 'development') failures.push('NODE_ENV must be development');
   const base = process.env.BETTER_AUTH_URL ? new URL(process.env.BETTER_AUTH_URL) : null;
-  const origins = (process.env.AUTH_TRUSTED_ORIGINS ?? '').split(',').map(value => value.trim()).filter(Boolean);
-  const exactOrigins = origins.every(value => { try { const url = new URL(value); return url.origin === value && ['http:', 'https:'].includes(url.protocol); } catch { return false; } });
-  const supportedHttpOrigins = exactOrigins && origins.every(value => { const url = new URL(value); return url.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname); });
-  const originOk = Boolean(base && origins.includes(base.origin) && exactOrigins && supportedHttpOrigins);
-  report('exact development auth origins', originOk, origins.join(', '));
-  if (!originOk) failures.push('Auth origins are invalid or include raw HTTP network hosts');
+  const originOk = Boolean(base
+    && process.env.BETTER_AUTH_URL === base.origin
+    && (base.protocol === 'https:' || (base.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(base.hostname))));
+  report('exact Admin auth origin', originOk, base?.origin ?? '');
+  if (!originOk) failures.push('BETTER_AUTH_URL must be an exact HTTPS origin or loopback HTTP origin');
 
   const database = new URL(process.env.DATABASE_URL);
   const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });

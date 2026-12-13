@@ -2,16 +2,8 @@ import type { FastifyInstance } from "fastify";
 import { Type } from "typebox";
 import { ProblemSchema } from "@eat/contracts";
 
-const publicRoutes = new Set(["GET /api/v1/runtime", "GET /api/v1/bootstrap", "GET /api/v1/offerings", "GET /api/v1/offerings/:offeringId", "GET /api/v1/media/:mediaId", "GET /api/v1/announcements", "GET /api/v1/auth/providers"]);
+const publicRoutes = new Set(["GET /api/v1/runtime", "GET /api/v1/bootstrap", "GET /api/v1/offerings", "GET /api/v1/offerings/:offeringId", "GET /api/v1/media/:mediaId", "GET /api/v1/announcements"]);
 const etagRoutes = new Map([
-  ["GET /api/v1/decision-sessions/:id", [200]],
-  ["GET /api/v1/decision-acceptances/:id", [200]],
-  ["POST /api/v1/decision-sessions", [201]],
-  ["POST /api/v1/decision-sessions/:id/draws", [201]],
-  ["POST /api/v1/decision-sessions/:id/acceptance", [201]],
-  ["POST /api/v1/decision-acceptances/:id/cancel", [200]],
-  ["GET /api/v1/ratings/:offeringId/me", [200]],
-  ["PUT /api/v1/ratings/:offeringId", [200, 201]],
   ["PUT /api/v1/admin/announcements/:id", [200]],
   ["POST /api/v1/admin/announcements", [201]],
   ["POST /api/v1/admin/announcements/:id/archive", [200]],
@@ -29,12 +21,8 @@ function operationId(method: string, url: string) {
 
 function tag(url: string) {
   const section = url.split("/")[3];
-  if (section === "decision-sessions") return "decision";
-  if (section === "meal-logs") return "meals";
   if (section === "admin") return "admin";
-  if (section === "ratings") return "ratings";
   if (section === "media") return "media";
-  if (section === "me") return "profile";
   return "catalog";
 }
 
@@ -66,14 +54,10 @@ export function configureOpenApi(app: FastifyInstance) {
       tags: current.tags ?? [tag(route.url)],
       ...(publicRoutes.has(`${method} ${route.url}`)
         ? {}
-        : { security: current.security ?? (route.url.startsWith("/api/v1/admin/")
-          ? [{ adminSessionCookie: [] }, { secureAdminSessionCookie: [] }]
-          : [{ sessionCookie: [] }, { secureSessionCookie: [] }]) }),
+        : { security: current.security ?? [{ adminSessionCookie: [] }, { secureAdminSessionCookie: [] }] }),
     } as typeof route.schema;
   });
 }
-
-const rateLimitedRoutes = new Set(["post /api/v1/me/submissions", "post /api/v1/me/submissions/{id}/media"]);
 
 // Route schemas spread one shared error map; document only the statuses each kind of route can return.
 function documentsStatus(method: string, pathName: string, status: number) {
@@ -81,7 +65,7 @@ function documentsStatus(method: string, pathName: string, status: number) {
   const read = method === "get" || method === "head";
   if (status === 401 || status === 403) return !publicRoutes.has(route);
   if (status === 409 || status === 412 || status === 428) return !read;
-  if (status === 429) return rateLimitedRoutes.has(`${method} ${pathName}`);
+  if (status === 429) return false;
   if (status === 503) return pathName.includes("/media");
   return true;
 }
@@ -108,7 +92,7 @@ export function buildOpenApi(app: FastifyInstance) {
           delete response.content["application/json"];
         }
       }
-      if ((pathName === "/api/v1/media/{mediaId}" || pathName === "/api/v1/admin/submissions/{id}/media") && method === "get" && operation.responses?.["200"]?.content?.["application/json"]) {
+      if (pathName === "/api/v1/media/{mediaId}" && method === "get" && operation.responses?.["200"]?.content?.["application/json"]) {
         operation.responses["200"].content["image/webp"] = operation.responses["200"].content["application/json"];
         delete operation.responses["200"].content["application/json"];
       }

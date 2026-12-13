@@ -69,8 +69,8 @@ test('anonymous History can record a manual meal locally without creating a draw
       ? { ...item, pricingMode: 'variable', pricingNote: '¥1.48/50克', price: null } : item);
     await route.fulfill({ response, json: catalog });
   });
-  const mealPosts:string[]=[];
-  page.on('request',request=>{if(request.method()==='POST'&&request.url().includes('/api/v1/meal-logs'))mealPosts.push(request.url());});
+  const cloudWrites:string[]=[];
+  page.on('request',request=>{if(request.method()!=='GET'&&request.url().includes('/api/v1/'))cloudWrites.push(request.url());});
   await page.goto('/history');
   await page.getByRole('button',{name:'补记一餐'}).click();
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -86,7 +86,7 @@ test('anonymous History can record a manual meal locally without creating a draw
   await expect(page.getByTestId('meal-history-record')).toContainText('河南烩面');
   await expect(page.getByText('用餐记录仅保存在此设备。')).toBeVisible();
   await screenshot(page,info,'manual-meal-history');
-  expect(mealPosts).toEqual([]);
+  expect(cloudWrites).toEqual([]);
   await page.reload();
   const savedMeal = page.getByTestId('meal-history-record');
   await expect(savedMeal).toContainText('河南烩面');

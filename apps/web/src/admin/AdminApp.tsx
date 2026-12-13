@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router';
-import { ArrowLeft, ClipboardCheck, FileSpreadsheet, LogOut, Megaphone, MessagesSquare, PanelLeftClose, PanelLeftOpen, ScrollText, Store } from 'lucide-react';
+import { ArrowLeft, ClipboardCheck, FileSpreadsheet, LogOut, Megaphone, PanelLeftClose, PanelLeftOpen, ScrollText, Store } from 'lucide-react';
 import { ApiError, errorMessage, requestJson } from '../api-client';
 import { AdminSignIn } from './AdminSignIn';
 
@@ -8,14 +8,12 @@ const CatalogPage = lazy(() => import('./CatalogPage').then(module => ({ default
 const QualityPage = lazy(() => import('./QualityPage').then(module => ({ default: module.QualityPage })));
 const AuditPage = lazy(() => import('./AuditPage').then(module => ({ default: module.AuditPage })));
 const ImportPage = lazy(() => import('./ImportPage').then(module => ({ default: module.ImportPage })));
-const SubmissionsPage = lazy(() => import('./SubmissionsPage').then(module => ({ default: module.SubmissionsPage })));
 const AnnouncementsPage = lazy(() => import('./AnnouncementsPage').then(module => ({ default: module.AnnouncementsPage })));
 
 const sections = [
   { to: '/admin/catalog/offerings', match: '/admin/catalog', label: '目录', Icon: Store },
   { to: '/admin/quality', label: '数据质量', Icon: ClipboardCheck },
   { to: '/admin/import', label: '导入 / 导出', Icon: FileSpreadsheet },
-  { to: '/admin/submissions', label: '用户提交', Icon: MessagesSquare },
   { to: '/admin/announcements', label: '公告', Icon: Megaphone },
   { to: '/admin/audit', label: '操作日志', Icon: ScrollText },
 ];
@@ -76,7 +74,6 @@ export function AdminApp() {
             <Route path="catalog/:resource" element={<CatalogPage/>}/>
             <Route path="quality" element={<QualityPage/>}/>
             <Route path="import" element={<ImportPage/>}/>
-            <Route path="submissions" element={<SubmissionsPage/>}/>
             <Route path="announcements" element={<AnnouncementsPage/>}/>
             <Route path="audit" element={<AuditPage/>}/>
             <Route path="*" element={<Navigate to="catalog/offerings" replace/>}/>

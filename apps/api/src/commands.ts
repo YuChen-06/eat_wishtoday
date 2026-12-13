@@ -5,7 +5,6 @@ export type Options = {
   pool?: pg.Pool;
   resolvePrincipal?: (request: any) => Principal | null;
   schoolId?: string;
-  authConfig?: import("./auth/server.js").AuthConfig | null;
 };
 export const problem = (
   request: any,

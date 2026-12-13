@@ -16,7 +16,7 @@ export function createAdminAuth(pool: pg.Pool, env = process.env) {
   const url = env.BETTER_AUTH_URL;
   const schoolId = env.SCHOOL_ID;
   if (!secret || !url || !schoolId) return null;
-  if (secret.length < 32 || secret === env.BETTER_AUTH_SECRET) throw new Error("ADMIN_AUTH_SECRET must be independent and at least 32 characters");
+  if (secret.length < 32) throw new Error("ADMIN_AUTH_SECRET must be at least 32 characters");
   const { origin, protocol, hostname } = new URL(url);
   const secure = protocol === "https:";
   if (url !== origin || (!secure && (protocol !== "http:" || env.NODE_ENV === "production" || !["localhost", "127.0.0.1", "[::1]"].includes(hostname)))) {

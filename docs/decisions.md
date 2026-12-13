@@ -244,7 +244,7 @@ Routes throw `failure(status, code, detail)`; one Fastify error handler (`apps/a
 
 Admin is a separate routed app (`apps/web/src/admin/`) mounted outside the student shell, with its own access gate from `GET /api/v1/me`. It is built for operations, not as a copy of the student UI: dense native tables with server sort, row selection, a bulk bar backed by one all-or-nothing `PATCH /api/v1/admin/catalog/:resource`, keyboard control (`/`, `j`/`k`, `x`, `Enter`), editors in side drawers, and cursor pagination through one `usePagedList` hook. TanStack Table was re-reviewed and is still not added: sorting, filtering, and paging stay server-side, so its row models would go unused. Revisit if column pinning or resizing, virtualization, or client-side grouping is needed. Admin uses the stored appearance preferences and has no appearance control of its own.
 
-## 2026-11-02 — HENAU-only school identity; email stack removed — Implemented
+## 2026-11-02 — HENAU-only school identity; email stack removed — Implemented — Superseded December 13, 2026
 
 The Admin login and provisioning described below were superseded by independent password Admin on December 8, 2026. Public HENAU sign-in is paused.
 
@@ -258,13 +258,13 @@ Admin bootstrap is now `npm run admin:grant -- --list` followed by `npm run admi
 
 Owner request: temporarily remove the time gate on choosing a meal. The shared decision filter and API acceptance permit enabled catalog Offerings outside supply schedules, during date exceptions, or without known hours. Catalog availability calculations and Admin schedules stay intact as information; they no longer determine selection eligibility. Disabled/archived catalog hierarchy, school/campus scope, favorites, daily exclusions, and recent-meal weights retain their existing behavior. No flag, schema change, or synthetic all-day schedules are introduced.
 
-## 2026-12-08 — Anonymous catalog pilot
+## 2026-12-08 — Anonymous catalog pilot — Superseded in part December 13, 2026
 
 Public sign-in is paused. The catalog loads independently from existing sessions. New draws require confirmed supply at draw time. Accepting an already-drawn result records a choice and does not reserve a meal. Admin uses a separate password session, exact origin checks and current database grants. Optional legacy HENAU renewal remains independent of password Admin. See [authentication](authentication.md).
 
 Catalog edits and CSV preserve future price plans on conflicts. CSV commit retains the authorizing grant row locks until publication completes. Public catalog responses bind revision and content to one transaction snapshot. The candidate uses an nginx loopback listener inside the Web container's network namespace for the Tunnel connector. The host-published listener uses the direct peer. This keeps per-client login throttling and requires an approved production ingress transition during restoration.
 
-## 2026-12-09 — Student MVP and shared appearance
+## 2026-12-09 — Student MVP and shared appearance — Superseded in part December 13, 2026
 
 Students use Decide, Explore, History and Settings without a session lookup. Student JSON requests for public bootstrap, catalog and announcements use `credentials: 'omit'`. The student Web stores decisions, meal snapshots, daily exclusions and campus preferences on the device. Clearing history is school-scoped and atomic, and preference reset affects campus and daily exclusions. Old account-owned local records remain separate. Retired student routes cover account, favorites, sharing, ratings, feedback and cloud history. Existing API and storage contracts retain their data and access boundaries. Admin remains an independent password workspace and can link announcements to current public routes.
 
@@ -277,3 +277,11 @@ Enabled catalog offerings with unknown supply hours can enter the same decision 
 ## 2026-12-09 — Photo menu prices and unit pricing
 
 An optional Offering `pricingNote` carries a variable unit price such as `¥1.48/50克` through Admin CSV, public catalog and local snapshots. Fixed prices keep using `PriceHistory`. For the Longzihu batch, `valid_from` records when the quoted price takes effect in the published catalog. The observation CSV preserves its collection date and source photo. A student announcement identifies the November 24, 2026 photo menu prices. See the [batch report](data/henau-longzihu-canteen1-floor3-batch-report.md).
+
+## 2026-12-13 — Student account surface removed; Admin password auth retained — Implemented
+
+The student app is anonymous end to end, so the HENAU OAuth provider, student Better Auth service, `/api/v1/auth/providers`, profile, favorites, ratings, cloud decisions and cloud meal APIs were removed. Student history, preferences and daily exclusions remain device-local in IndexedDB. Offering detail keeps its catalog record and media but no longer computes rating aggregates or 30-day meal counts. The IndexedDB `favorites` object store is left in place because dropping it would require a versioned storage migration; no current code reads or writes it.
+
+Contributions now means Admin announcements only. Student submission endpoints and Admin submission moderation were removed while the announcement routes, scoped RBAC, audit and public announcement reads remain. Historical `submissions`, `favorites`, `ratings`, `meal_logs`, `auth_*` and grant rows stay in PostgreSQL because production data exists; no migration was rewritten and no table was dropped.
+
+Admin keeps its independent password service, `admin-credential-command`, `auth_*` tables, permissions, Cloudflare Access entry policy, catalog/media/import/availability/audit/announcement tooling and runtime checks. `ADMIN_AUTH_SECRET` and the exact `BETTER_AUTH_URL` origin remain required; the student session secret, trusted-origin list and HENAU credential settings were removed from examples, Compose, E2E and dev-doctor.

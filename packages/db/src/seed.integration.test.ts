@@ -5,7 +5,6 @@ import pg from 'pg';
 import { Value } from 'typebox/value';
 import { describe, expect, it } from 'vitest';
 import { isolatedDatabase } from '../../../scripts/isolated-database.mjs';
-import { MealSchema } from '../../contracts/src/index.js';
 import { seedFixture, type SeedFixture } from './seed.js';
 
 describe('stage03 fixture persistence', () => {
@@ -34,10 +33,15 @@ describe('stage03 fixture persistence', () => {
           JOIN canteens c ON c.id=f.canteen_id JOIN campuses ca ON ca.id=c.campus_id
           WHERE ml.id='00000000-0000-4000-8000-000000001100'`);
         expect(result.rowCount).toBe(1);
-        expect(Value.Check(MealSchema, {
-          id: result.rows[0].id, source: result.rows[0].source, acceptanceId: result.rows[0].acceptance_id,
-          occurredAt: result.rows[0].occurred_at.toISOString(), recordedAt: result.rows[0].recorded_at.toISOString(), revision: result.rows[0].revision, snapshot: result.rows[0].snapshot,
-        })).toBe(true);
+        expect(result.rows[0]).toMatchObject({
+          id: '00000000-0000-4000-8000-000000001100',
+          source: 'manual',
+          acceptance_id: null,
+          snapshot: { schemaVersion: 1, priceSource: 'historical', offering: { dishName: '归档前菜品' } },
+        });
+        expect(result.rows[0].revision).toBeGreaterThanOrEqual(1);
+        expect(result.rows[0].occurred_at).toBeInstanceOf(Date);
+        expect(result.rows[0].recorded_at).toBeInstanceOf(Date);
         expect(result.rows[0].snapshot.offering.dishName).toBe('归档前菜品');
         expect(result.rows[0].snapshot.priceSource).toBe('historical');
         for (const key of ['offering_archived_at', 'dish_archived_at', 'stall_archived_at', 'floor_archived_at', 'canteen_archived_at', 'campus_archived_at']) {

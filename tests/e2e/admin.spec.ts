@@ -12,7 +12,6 @@ const offeringId = '00000000-0000-4000-8000-000000000060';
 async function adminApp(page: import('@playwright/test').Page, denied = false, delayCursor = false, adminAccess = true) {
   await page.route('**/api/v1/bootstrap', route => route.fulfill({ json: { school: { id: schoolId, name: '测试学校', timezone: 'Asia/Shanghai' }, campuses: [{ id: campusId, name: '北校区' }], catalogRevision: '1' } }));
   await page.route('**/api/v1/offerings?**', route => route.fulfill({ json: { items: [], nextCursor: null, catalogRevision: '1', generatedAt: new Date().toISOString(), timezone: 'Asia/Shanghai' } }));
-  await page.route('**/api/auth/get-session', route => route.fulfill({ json: null }));
   await page.route('**/api/admin-auth/session', route => adminAccess ? route.fulfill({ status: 204 }) : route.fulfill({ status: 403, json: {} }));
   await page.route('**/api/v1/admin/data-quality**', route => route.fulfill({json:{items:[{rule:'offering_no_current_price',resourceType:'offering',resourceId:'00000000-0000-4000-8000-000000000500',label:'测试菜品 · 测试窗口',reason:'固定价格供应项未设置当前有效价格',severity:'error'}],counts:{offering_no_current_price:1,offering_inactive_parent:0,offering_no_image:4,stall_no_wayfinding:2,dish_without_active_offering:0},nextCursor:null}}));
   await page.route('**/api/v1/admin/audit**', route => route.fulfill({json:{timezone:'Asia/Shanghai',items:[{id:'00000000-0000-4000-8000-000000000900',occurredAt:'2026-10-10T01:00:00.000Z',actorId:'00000000-0000-4000-8000-000000000901',actorLabel:'管理员',action:'create',resourceType:'campus',resourceId:campusId,requestId:'req-test',metadata:{label:'北校区',changedFields:['name','slug']}}],nextCursor:null}}));
@@ -375,30 +374,19 @@ test('admin desktop workspace uses the available width and remains readable on t
   await page.screenshot({path:'/tmp/eat-admin-820-catalog.png',fullPage:true});
 });
 
-test('Admin reviews private submissions and previews an announcement',async({page},info)=>{
+test('Admin previews an announcement',async({page},info)=>{
  const browserErrors:string[]=[];page.on('console',message=>{if(message.type()==='error')browserErrors.push(message.text());});page.on('pageerror',error=>browserErrors.push(error.message));page.on('response',response=>{if(response.status()>=500)browserErrors.push(`${response.status()} ${response.url()}`);});
  await adminApp(page);await page.setViewportSize({width:1280,height:900});
- const pendingSubmissions=[{id:'00000000-0000-4000-8000-000000000088',kind:'offering_correction',status:'pending',stallId:null,offeringId:'00000000-0000-4000-8000-000000000500',message:'【价格似乎有误】菜单价格与窗口标价不一致',mediaId:null,resolutionReason:null,createdAt:'2026-10-11T02:00:00.000Z',updatedAt:'2026-10-11T02:00:00.000Z',resolvedAt:null,submitterLabel:'学生',targetLabel:'番茄炒蛋'},{id:'00000000-0000-4000-8000-000000000089',kind:'stall_wayfinding',status:'pending',stallId:'00000000-0000-4000-8000-000000000502',offeringId:null,message:'窗口照片需要更新',mediaId:null,resolutionReason:null,createdAt:'2026-10-11T02:05:00.000Z',updatedAt:'2026-10-11T02:05:00.000Z',resolvedAt:null,submitterLabel:'学生乙',targetLabel:'家常窗口'}];
- await page.route('**/api/v1/admin/submissions?**',route=>route.fulfill({json:{items:pendingSubmissions,nextCursor:null}}));
- await page.route('**/api/v1/admin/submissions/*/resolve',async route=>{pendingSubmissions.shift();await route.fulfill({json:{status:'accepted'}});});
- await page.route(url=>url.pathname==='/api/v1/admin/announcements',async route=>route.request().method()==='GET'?route.fulfill({json:{items:[]}}):route.fulfill({status:201,headers:{etag:'"1"'},json:{id:'00000000-0000-4000-8000-000000000099',campusId,title:'一起完善菜单',message:'告诉我们哪里需要改进',enabled:true,startsAt:null,endsAt:null,ctaLabel:'提建议',ctaPath:'/feedback',revision:1}}));
- await page.goto('/admin');await page.getByRole('link',{name:'用户提交'}).click();await expect(page.getByRole('cell',{name:'番茄炒蛋'})).toBeVisible();await page.getByRole('button',{name:'查看'}).first().click();await expect(page.locator('.submission-admin-detail').getByText(/菜单价格与窗口标价不一致/)).toBeVisible();await page.screenshot({path:info.outputPath('submission-queue-desktop.png'),fullPage:true,animations:'disabled'});
- await page.context().route('**/api/admin-auth/session',route=>route.fulfill({status:204}));
- await page.context().route('**/api/v1/admin/catalog/dishes?*',route=>route.fulfill({json:{items:[{id:'00000000-0000-4000-8000-000000000501',revision:1,enabled:true,archivedAt:null,name:'番茄炒蛋',canonicalKey:'tomato-egg'}],nextCursor:null}}));
- await page.context().route('**/api/v1/admin/catalog/stalls?*',route=>route.fulfill({json:{items:[{id:'00000000-0000-4000-8000-000000000502',revision:1,enabled:true,archivedAt:null,name:'家常窗口',floorId:'00000000-0000-4000-8000-000000000503'}],nextCursor:null}}));
- await page.context().route('**/api/v1/admin/catalog/offerings?*',route=>{expect(new URL(route.request().url()).searchParams.get('q')).toBe('00000000-0000-4000-8000-000000000500');return route.fulfill({json:{items:[{id:'00000000-0000-4000-8000-000000000500',revision:1,enabled:true,archivedAt:null,dishName:'番茄炒蛋',stallName:'家常窗口',dishId:'00000000-0000-4000-8000-000000000501',stallId:'00000000-0000-4000-8000-000000000502'}],nextCursor:null}});});
- const catalogTab=page.context().waitForEvent('page');await page.getByRole('button',{name:'在新标签页核实 / 修改目录'}).click();const catalogPage=await catalogTab;await expect(catalogPage).toHaveURL(/\/admin\/catalog\/offerings\?q=00000000-0000-4000-8000-000000000500/);await expect(catalogPage.getByRole('cell',{name:'番茄炒蛋'})).toBeVisible();await expect(catalogPage.getByRole('cell',{name:'家常窗口'})).toBeVisible();await expect(catalogPage.getByText('00000000-0000-4000-8000-000000000501',{exact:true})).toHaveCount(0);await expect(page.locator('.submission-admin-detail')).toBeVisible();
- await page.getByRole('button',{name:'确认已受理'}).click();await expect(page.locator('.submission-admin-detail')).toContainText('窗口照片需要更新');
- await page.getByRole('link',{name:'公告',exact:true}).click();await page.getByRole('button',{name:'新建公告'}).click();await page.getByLabel('标题').fill('一起完善菜单');await page.getByLabel('内容').fill('告诉我们哪里需要改进');await page.getByLabel('CTA 文案（可选）').fill('提建议');await page.getByLabel('站内路径（可选）').fill('/feedback');await expect(page.getByText('一起完善菜单',{exact:true})).toBeVisible();await page.screenshot({path:info.outputPath('announcement-editor-desktop.png'),fullPage:true,animations:'disabled'});expect(browserErrors).toEqual([]);
+ await page.route(url=>url.pathname==='/api/v1/admin/announcements',async route=>route.request().method()==='GET'?route.fulfill({json:{items:[]}}):route.fulfill({status:201,headers:{etag:'"1"'},json:{id:'00000000-0000-4000-8000-000000000099',campusId,title:'一起完善菜单',message:'告诉我们哪里需要改进',enabled:true,startsAt:null,endsAt:null,ctaLabel:'去发现',ctaPath:'/explore',revision:1}}));
+ await page.goto('/admin');await page.getByRole('link',{name:'公告',exact:true}).click();await page.getByRole('button',{name:'新建公告'}).click();await page.getByLabel('标题').fill('一起完善菜单');await page.getByLabel('内容').fill('告诉我们哪里需要改进');await page.getByLabel('CTA 文案（可选）').fill('去发现');await page.getByLabel('站内路径（可选）').fill('/explore');await expect(page.getByText('一起完善菜单',{exact:true})).toBeVisible();await page.screenshot({path:info.outputPath('announcement-editor-desktop.png'),fullPage:true,animations:'disabled'});expect(browserErrors).toEqual([]);
 });
-
 
 test('mobile admin navigation exposes every section without horizontal scrolling', async ({ page }) => {
   await adminApp(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/admin');
   await expect(page.getByRole('heading', { name: '运营后台' })).toBeVisible();
-  for (const label of ['目录', '数据质量', '导入 / 导出', '用户提交', '公告', '操作日志']) {
+  for (const label of ['目录', '数据质量', '导入 / 导出', '公告', '操作日志']) {
     await expect(page.getByRole('link', { name: label, exact: true })).toBeVisible();
   }
   for (const label of ['校区', '食堂', '楼层', '窗口', '菜品', '供应项']) {

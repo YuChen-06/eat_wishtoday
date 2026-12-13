@@ -7,8 +7,7 @@ proxying `/api` to the API). PostgreSQL is part of `compose.deploy.yaml`.
 
 ```sh
 cp .env.deploy.example .env.deploy
-# edit .env.deploy: POSTGRES_PASSWORD, BETTER_AUTH_SECRET, ADMIN_AUTH_SECRET,
-# PUBLIC_URL, SCHOOL_ID
+# edit .env.deploy: POSTGRES_PASSWORD, ADMIN_AUTH_SECRET, PUBLIC_URL, SCHOOL_ID
 docker compose --env-file .env.deploy -f compose.deploy.yaml config --quiet
 docker compose --env-file .env.deploy -f compose.deploy.yaml build
 docker compose --env-file .env.deploy -f compose.deploy.yaml up -d --wait
@@ -27,7 +26,7 @@ docker compose --env-file .env.deploy -f compose.deploy.yaml exec -T api \
   node packages/db/dist/seed.js
 ```
 
-This fixture is for development/pilot data, not real HENAU data; skip it when
+This fixture is for development/pilot data, not real campus data; skip it when
 restoring an existing database. Host-local health checks and direct requests
 use `127.0.0.1:18081` by default. The Compose Tunnel connector uses the separate
 private listener in the Web network namespace. See [Tunnel ingress](deployment-cloudflare.md).
@@ -110,10 +109,9 @@ before switching traffic.
 - `PUBLIC_URL` must be the exact HTTPS origin users open; Better Auth cookies
   are Secure and origin-checked.
 - Public browsing starts without school or mail credentials. Preserve the
-  existing `BETTER_AUTH_SECRET`, `ADMIN_AUTH_SECRET`, and `PUBLIC_URL` on
-  upgrade. Admin operations require the independent Admin password session and
-  a current application grant. HENAU renewal is optional compatibility support
-  for existing linked accounts.
+  existing `ADMIN_AUTH_SECRET` and `PUBLIC_URL` on upgrade. Admin operations
+  require the independent Admin password session and a current application
+  grant.
 - nginx replaces caller-supplied forwarding headers. Direct requests use the
   socket peer. Requests through the private connector listener use a validated
   `CF-Connecting-IP` for per-client limits. The API trusts only the exact

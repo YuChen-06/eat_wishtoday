@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { availabilityAt } from '@eat/decision-engine';
-import { BootstrapSchema, OfferingDetailSchema, OfferingParamsSchema, MyOfferingSummarySchema, OfferingsQuerySchema, OfferingsResponseSchema, ProblemResponses, type Offering } from '@eat/contracts';
+import { BootstrapSchema, OfferingDetailSchema, OfferingParamsSchema, OfferingsQuerySchema, OfferingsResponseSchema, ProblemResponses, type Offering } from '@eat/contracts';
 import { readCursor, writeCursor } from './cursor.js';
 import { failure, withTx } from './commands.js';
 import { sendProblem } from './problems.js';
@@ -39,7 +39,6 @@ export function registerCatalogRoutes(
   app: FastifyInstance,
   db: () => pg.Pool,
   school: (connection?: pg.PoolClient) => Promise<any>,
-  user: (request: any, reply: any) => Promise<{ id: string; schoolId: string } | null>,
 ) {
   app.get('/api/v1/bootstrap', { schema: { response: { 200: BootstrapSchema, ...ProblemResponses } } }, async (request, reply) => {
     try {
@@ -105,36 +104,18 @@ export function registerCatalogRoutes(
       const at = new Date().toISOString();
       const offeringResult = await db().query(catalogSql + ' AND o.id=$3', [s.id, at, request.params.offeringId]);
       if (!offeringResult.rowCount) throw failure(404, 'offering_not_found', '餐品不存在');
-      const [ratings, meals] = await Promise.all([
-        db().query(`SELECT count(*)::int AS count, round(avg(score)::numeric,1)::float AS average,
-          count(*) FILTER (WHERE score=1)::int AS "1", count(*) FILTER (WHERE score=2)::int AS "2",
-          count(*) FILTER (WHERE score=3)::int AS "3", count(*) FILTER (WHERE score=4)::int AS "4",
-          count(*) FILTER (WHERE score=5)::int AS "5" FROM ratings WHERE school_id=$1 AND offering_id=$2 AND status='active'`, [s.id, request.params.offeringId]),
-        db().query(`SELECT count(*)::int AS count FROM meal_logs WHERE school_id=$1 AND offering_id=$2 AND occurred_at >= now()-interval '30 days'`, [s.id, request.params.offeringId]),
-      ]);
       const [offeringMedia, dishMedia, stallMedia] = await Promise.all([
         db().query(`SELECT m.id,m.width,m.height,a.alt_text AS "altText",a.sort_order AS "sortOrder",a.cover FROM offering_media a JOIN media m ON m.id=a.media_id AND m.school_id=a.school_id WHERE a.school_id=$1 AND a.offering_id=$2 AND m.status='ready' AND m.archived_at IS NULL ORDER BY a.sort_order,m.id`, [s.id, request.params.offeringId]),
         db().query(`SELECT m.id,m.width,m.height,a.alt_text AS "altText",a.sort_order AS "sortOrder",a.cover FROM dish_media a JOIN media m ON m.id=a.media_id AND m.school_id=a.school_id WHERE a.school_id=$1 AND a.dish_id=$2 AND m.status='ready' AND m.archived_at IS NULL ORDER BY a.sort_order,m.id`, [s.id, offeringResult.rows[0].dish_id]),
         db().query(`SELECT m.id,m.width,m.height,a.alt_text AS "altText",a.sort_order AS "sortOrder",a.cover FROM stall_media a JOIN media m ON m.id=a.media_id AND m.school_id=a.school_id WHERE a.school_id=$1 AND a.stall_id=$2 AND m.status='ready' AND m.archived_at IS NULL ORDER BY a.sort_order,m.id`, [s.id, offeringResult.rows[0].stall_id]),
       ]);
       const mediaList = (rows: any[]) => rows.map(row => ({ ...row, url: `/api/v1/media/${row.id}`, thumbnailUrl: `/api/v1/media/${row.id}?variant=thumb` }));
-      const rating = ratings.rows[0];
       reply.header('Cache-Control', 'public,max-age=60,stale-while-revalidate=300');
-      return { offering: toOffering(offeringResult.rows[0], s.timezone, at), ratingSummary: { average: rating.average, count: rating.count, distribution: { 1: rating['1'], 2: rating['2'], 3: rating['3'], 4: rating['4'], 5: rating['5'] } }, mealsLast30Days: meals.rows[0].count, media: { offering: mediaList(offeringMedia.rows), dish: mediaList(dishMedia.rows), stall: mediaList(stallMedia.rows) } };
+      return { offering: toOffering(offeringResult.rows[0], s.timezone, at), media: { offering: mediaList(offeringMedia.rows), dish: mediaList(dishMedia.rows), stall: mediaList(stallMedia.rows) } };
     } catch (error: any) {
       if (typeof error.statusCode === 'number' && error.statusCode < 500) throw error;
       return sendProblem(request, reply, 500, 'catalog_unavailable', '餐品详情加载失败');
     }
   });
-  app.get('/api/v1/offerings/:offeringId/me', { schema: { params: OfferingParamsSchema, response: { 200: MyOfferingSummarySchema, ...ProblemResponses } } }, async (request: any, reply: any) => {
-    const principal = await user(request, reply);
-    if (!principal) return;
-    const known = await db().query('SELECT 1 FROM offerings WHERE id=$1 AND school_id=$2', [request.params.offeringId, principal.schoolId]);
-    if (!known.rowCount) throw failure(404, 'offering_not_found', '餐品不存在');
-    const result = await db().query(`SELECT (SELECT count(*)::int FROM meal_logs WHERE school_id=$1 AND user_id=$2 AND offering_id=$3) AS "mealCount",
-      (SELECT occurred_at FROM meal_logs WHERE school_id=$1 AND user_id=$2 AND offering_id=$3 ORDER BY occurred_at DESC,id DESC LIMIT 1) AS "lastMealAt",
-      (SELECT json_build_object('score',score,'status',status) FROM ratings WHERE school_id=$1 AND user_id=$2 AND offering_id=$3) AS rating`, [principal.schoolId, principal.id, request.params.offeringId]);
-    const row = result.rows[0];
-    return { mealCount: row.mealCount, lastMealAt: row.lastMealAt?.toISOString() ?? null, rating: row.rating };
-  });
+
 }

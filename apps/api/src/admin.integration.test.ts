@@ -489,38 +489,6 @@ describe('application-owned catalog grants',()=>{
   await expect(pool.query('UPDATE offerings SET pricing_note=$2 WHERE id=$1',[offeringId,pricingNote])).rejects.toMatchObject({constraint:'offering_pricing_note_ck'});
  });
 
- it('keeps submissions private until scoped moderation and promotes wayfinding media atomically',async()=>{
-  await pool.query('DELETE FROM admin_grants WHERE user_id=$1',[userId]);await grant('school');
-  const feedback=await app.inject({method:'POST',url:'/api/v1/me/submissions',headers:{'idempotency-key':'feedback-test-0001'},payload:{kind:'product_feedback',message:'建议增加晚间菜单'}});
-  expect(feedback.statusCode,feedback.body).toBe(201);
-  const retry=await app.inject({method:'POST',url:'/api/v1/me/submissions',headers:{'idempotency-key':'feedback-test-0001'},payload:{kind:'product_feedback',message:'建议增加晚间菜单'}});
-  expect(retry.statusCode).toBe(200);expect(retry.json().id).toBe(feedback.json().id);
-  const keyConflict=await app.inject({method:'POST',url:'/api/v1/me/submissions',headers:{'idempotency-key':'feedback-test-0001'},payload:{kind:'product_feedback',message:'不同内容'}});
-  expect(keyConflict.statusCode).toBe(409);
-  await pool.query(`INSERT INTO submissions(school_id,submitter_id,idempotency_key,request_digest,kind,message) VALUES($1,$2,'other-user-key','${'a'.repeat(64)}','product_feedback','他人反馈')`,[schoolId,otherUserId]);
-  const own=(await app.inject({url:'/api/v1/me/submissions'})).json().items;expect(own.map((row:any)=>row.id)).toContain(feedback.json().id);expect(own).toHaveLength(1);
-  const malformed=await app.inject({method:'POST',url:'/api/v1/me/submissions',headers:{'idempotency-key':'feedback-test-0002'},payload:{kind:'offering_correction',stallId,offeringId,message:'价格不对'}});
-  expect(malformed.statusCode).toBe(422);
-  const blank=await app.inject({method:'POST',url:'/api/v1/me/submissions',headers:{'idempotency-key':'feedback-test-blank'},payload:{kind:'product_feedback',message:'   '}});
-  expect(blank.statusCode,blank.body).toBe(422);expect(blank.json().code).toBe('invalid_submission_message');
-  const crossSchool=await app.inject({method:'POST',url:'/api/v1/me/submissions',headers:{'idempotency-key':'feedback-test-cross'},payload:{kind:'stall_wayfinding',stallId:foreignStallId,message:'跨校区目标'}});expect(crossSchool.statusCode).toBe(404);
-  const beforeRevision=Number((await pool.query('SELECT catalog_revision FROM schools WHERE id=$1',[schoolId])).rows[0].catalog_revision);
-  const correction=await app.inject({method:'POST',url:'/api/v1/me/submissions',headers:{'idempotency-key':'feedback-test-0003'},payload:{kind:'offering_correction',offeringId,message:'价格似乎有误'}});
-  expect(correction.statusCode).toBe(201);expect(Number((await pool.query('SELECT catalog_revision FROM schools WHERE id=$1',[schoolId])).rows[0].catalog_revision)).toBe(beforeRevision);
-  const wayfinding=await app.inject({method:'POST',url:'/api/v1/me/submissions',headers:{'idempotency-key':'feedback-test-0004'},payload:{kind:'stall_wayfinding',stallId,message:'窗口在楼梯右侧'}});
-  for(let i=0;i<3;i++)await app.inject({method:'POST',url:'/api/v1/me/submissions',headers:{'idempotency-key':`feedback-extra-${i}-000`},payload:{kind:'product_feedback',message:`其他建议 ${i}`}});
-  const limited=await app.inject({method:'POST',url:'/api/v1/me/submissions',headers:{'idempotency-key':'feedback-over-limit'},payload:{kind:'product_feedback',message:'超出频率限制'}});expect(limited.statusCode).toBe(429);expect(limited.headers['retry-after']).toBeTruthy();expect(limited.headers['content-type']).toContain('application/problem+json');
-  const bytes=await sharp({create:{width:8,height:8,channels:3,background:'#327a45'}}).png().toBuffer();const upload=await app.inject({method:'POST',url:`/api/v1/me/submissions/${wayfinding.json().id}/media`,...multipart(bytes,'image/png')});
-  expect(upload.statusCode,upload.body).toBe(200);expect((await app.inject({url:`/api/v1/media/${upload.json().mediaId}`})).statusCode).toBe(404);expect((await app.inject({url:`/api/v1/admin/submissions/${wayfinding.json().id}/media?variant=thumb`})).statusCode).toBe(200);
-  const queue=await app.inject({url:'/api/v1/admin/submissions?status=pending'});expect(queue.statusCode,queue.body).toBe(200);expect(queue.json().items).toEqual(expect.arrayContaining([expect.objectContaining({id:wayfinding.json().id,submitterLabel:'Editor'})]));
-  await pool.query('DELETE FROM admin_grants WHERE user_id=$1',[userId]);const denied=await app.inject({method:'POST',url:`/api/v1/admin/submissions/${wayfinding.json().id}/resolve`,payload:{status:'accepted'}});expect(denied.statusCode).toBe(403);
-  await grant('school');const revisionBeforeAccept=Number((await pool.query('SELECT catalog_revision FROM schools WHERE id=$1',[schoolId])).rows[0].catalog_revision);await pool.query(`CREATE FUNCTION fail_submission_resolution_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.resource_type='submission' THEN RAISE EXCEPTION 'forced submission audit failure'; END IF; RETURN NEW; END $$`);await pool.query('CREATE TRIGGER fail_submission_resolution_audit BEFORE INSERT ON admin_audit_events FOR EACH ROW EXECUTE FUNCTION fail_submission_resolution_audit()');
-  const failedAccept=await app.inject({method:'POST',url:`/api/v1/admin/submissions/${wayfinding.json().id}/resolve`,payload:{status:'accepted'}});expect(failedAccept.statusCode).toBe(500);expect((await pool.query('SELECT status FROM submissions WHERE id=$1',[wayfinding.json().id])).rows[0].status).toBe('pending');expect(Number((await pool.query('SELECT catalog_revision FROM schools WHERE id=$1',[schoolId])).rows[0].catalog_revision)).toBe(revisionBeforeAccept);expect((await pool.query('SELECT 1 FROM stall_media WHERE school_id=$1 AND media_id=$2',[schoolId,upload.json().mediaId])).rowCount).toBe(0);await pool.query('DROP TRIGGER fail_submission_resolution_audit ON admin_audit_events');await pool.query('DROP FUNCTION fail_submission_resolution_audit()');
-  const accepted=await app.inject({method:'POST',url:`/api/v1/admin/submissions/${wayfinding.json().id}/resolve`,payload:{status:'accepted'}});expect(accepted.statusCode,accepted.body).toBe(200);expect(accepted.json().status).toBe('accepted');expect((await app.inject({url:`/api/v1/media/${upload.json().mediaId}`})).statusCode).toBe(200);
-  const reject=await app.inject({method:'POST',url:`/api/v1/admin/submissions/${feedback.json().id}/resolve`,payload:{status:'rejected',reason:'已记录，谢谢'}});expect(reject.statusCode).toBe(200);expect(reject.json().resolutionReason).toBe('已记录，谢谢');
-  expect((await pool.query('SELECT count(*)::int AS n FROM admin_audit_events WHERE school_id=$1 AND resource_type=\'submission\'',[schoolId])).rows[0].n).toBe(2);
- });
-
  it('scopes announcements, validates internal CTA, and respects active windows',async()=>{
   await pool.query('DELETE FROM admin_grants WHERE user_id=$1',[userId]);await grant('school');
   const bad=await app.inject({method:'POST',url:'/api/v1/admin/announcements',payload:{campusId:null,title:'建议',message:'反馈',enabled:true,startsAt:null,endsAt:null,ctaLabel:'外链',ctaPath:'https://example.com'}});expect(bad.statusCode).toBe(422);

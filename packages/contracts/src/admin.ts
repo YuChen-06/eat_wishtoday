@@ -105,20 +105,6 @@ export const AdminCatalogImportCommitHeadersSchema = Type.Object({ 'if-match': T
 export const AdminCatalogImportCommitResultSchema = Type.Object({ created: Type.Integer(), updated: Type.Integer(), unchanged: Type.Integer(), catalogRevision: Type.Integer() });
 export type AdminCatalogImportCommitResult = Static<typeof AdminCatalogImportCommitResultSchema>;
 
-// Submissions
-export const AdminSubmissionKindSchema = Type.Union([Type.Literal('stall_wayfinding'), Type.Literal('offering_correction'), Type.Literal('product_feedback')]);
-export const AdminSubmissionStatusSchema = Type.Union([Type.Literal('pending'), Type.Literal('accepted'), Type.Literal('rejected'), Type.Literal('withdrawn')]);
-export const AdminSubmissionSchema = object({ id: Id, kind: AdminSubmissionKindSchema, status: AdminSubmissionStatusSchema, stallId: Type.Union([Id, Type.Null()]), offeringId: Type.Union([Id, Type.Null()]), message: Type.String(), mediaId: Type.Union([Id, Type.Null()]), resolutionReason: Type.Union([Type.String(), Type.Null()]), createdAt: Instant, updatedAt: Instant, resolvedAt: NullableInstant });
-export type AdminSubmission = Static<typeof AdminSubmissionSchema>;
-export const AdminSubmissionItemSchema = Type.Intersect([AdminSubmissionSchema, object({ submitterLabel: Type.String(), targetLabel: Type.Union([Type.String(), Type.Null()]) })]);
-export type AdminSubmissionItem = Static<typeof AdminSubmissionItemSchema>;
-export const AdminSubmissionsQuerySchema = object({ status: Type.Optional(Type.Union([Type.Literal('pending'), Type.Literal('accepted'), Type.Literal('rejected')])), kind: Type.Optional(AdminSubmissionKindSchema), limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100 })), cursor: Type.Optional(Type.String({ maxLength: 2000 })) });
-export const AdminSubmissionsPageSchema = object({ items: Type.Array(AdminSubmissionItemSchema), nextCursor: Type.Union([Type.String(), Type.Null()]) });
-export type AdminSubmissionsPage = Static<typeof AdminSubmissionsPageSchema>;
-export const AdminSubmissionResolveSchema = object({ status: Type.Union([Type.Literal('accepted'), Type.Literal('rejected')]), reason: Type.Optional(Type.String({ maxLength: 500 })) });
-export const AdminSubmissionMediaQuerySchema = object({ variant: Type.Optional(Type.Union([Type.Literal('full'), Type.Literal('thumb')])) });
-export const AdminSubmissionParamsSchema = object({ id: Id });
-
 // Announcements
 export const announcementCtaPath = /^\/(?:explore|history|offerings\/[0-9a-f-]{36})$/i;
 export const AdminAnnouncementParamsSchema = object({ id: Id });

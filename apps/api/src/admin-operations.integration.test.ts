@@ -154,24 +154,6 @@ describe('admin operations API',()=>{
   expect((await app.inject({url:`/api/v1/admin/offerings/${randomUUID()}/availability`})).statusCode).toBe(404);
  });
 
- it('pages admin submissions by created_at keyset with filter-scoped cursors',async()=>{
-  await resetGrant();
-  const ids=[randomUUID(),randomUUID(),randomUUID()];
-  for(const [index,id] of ids.entries())await pool.query("INSERT INTO submissions(id,school_id,submitter_id,idempotency_key,request_digest,kind,message,created_at,updated_at) VALUES($1,$2,$3,$4,$5,'product_feedback',$6,now()-make_interval(mins=>$7),now()-make_interval(mins=>$7))",[id,schoolId,userId,`ops-submission-${index}-0000`,'a'.repeat(64),`反馈 ${index}`,index]);
-  const firstPage=await app.inject({url:'/api/v1/admin/submissions?kind=product_feedback&limit=2'});
-  expect(firstPage.statusCode,firstPage.body).toBe(200);expect(firstPage.json().items).toHaveLength(2);expect(firstPage.json().nextCursor).toBeTruthy();
-  const secondPage=await app.inject({url:`/api/v1/admin/submissions?kind=product_feedback&limit=2&cursor=${encodeURIComponent(firstPage.json().nextCursor)}`});
-  expect(secondPage.statusCode,secondPage.body).toBe(200);expect(secondPage.json().items).toHaveLength(1);expect(secondPage.json().nextCursor).toBeNull();
-  const seen=[...firstPage.json().items,...secondPage.json().items].map((row:any)=>row.id);
-  expect(new Set(seen).size).toBe(3);
-  expect(Date.parse(firstPage.json().items[0].createdAt)).toBeGreaterThanOrEqual(Date.parse(firstPage.json().items[1].createdAt));
-  const crossFilter=await app.inject({url:`/api/v1/admin/submissions?kind=stall_wayfinding&cursor=${encodeURIComponent(firstPage.json().nextCursor)}`});
-  expect(crossFilter.statusCode).toBe(400);expect(crossFilter.json().code).toBe('invalid_cursor');
-  expect((await app.inject({url:'/api/v1/admin/submissions?cursor=not-a-cursor'})).json().code).toBe('invalid_cursor');
-  const accepted=await app.inject({url:'/api/v1/admin/submissions?status=accepted'});
-  expect(accepted.json().items).toEqual([]);expect(accepted.json().nextCursor).toBeNull();
- });
-
  it('archives announcements and excludes them from public and default admin lists',async()=>{
   await resetGrant();
   const create=async(title:string,campus:string|null=campusId)=>{const result=await app.inject({method:'POST',url:'/api/v1/admin/announcements',payload:{campusId:campus,title,message:'公告内容',enabled:true,startsAt:null,endsAt:null,ctaLabel:null,ctaPath:null}});expect(result.statusCode,result.body).toBe(201);return result;};
@@ -226,13 +208,6 @@ describe('admin operations API',()=>{
 
  it('preserves microsecond timestamp cursor boundaries',async()=>{
   await resetGrant();
-  const microOld=randomUUID(),microNew=randomUUID();
-  for(const [id,at,key] of [[microOld,'2020-01-01T00:00:00.123456Z','micro-old-0000'],[microNew,'2020-01-01T00:00:00.123999Z','micro-new-0000']] as const)await pool.query("INSERT INTO submissions(id,school_id,submitter_id,idempotency_key,request_digest,kind,message,created_at,updated_at) VALUES($1,$2,$3,$4,$5,'product_feedback','微秒游标',$6::timestamptz,$6::timestamptz)",[id,schoolId,userId,key,'b'.repeat(64),at]);
-  const submissionFirst=await app.inject({url:'/api/v1/admin/submissions?kind=product_feedback&limit=4'});
-  expect(submissionFirst.statusCode,submissionFirst.body).toBe(200);expect(submissionFirst.json().items).toHaveLength(4);expect(submissionFirst.json().items.every((row:any)=>!('cursorAt' in row))).toBe(true);
-  const submissionSecond=await app.inject({url:`/api/v1/admin/submissions?kind=product_feedback&limit=4&cursor=${encodeURIComponent(submissionFirst.json().nextCursor)}`});
-  expect(submissionSecond.statusCode,submissionSecond.body).toBe(200);expect(submissionSecond.json().items.map((row:any)=>row.id)).toEqual([microOld]);
-  expect(submissionSecond.json().nextCursor).toBeNull();
   const create=async(title:string)=>{const result=await app.inject({method:'POST',url:'/api/v1/admin/announcements',payload:{campusId:null,title,message:'公告内容',enabled:true,startsAt:null,endsAt:null,ctaLabel:null,ctaPath:null}});expect(result.statusCode,result.body).toBe(201);return result.json().id;};
   const announcementOld=await create('微秒旧公告'),announcementNew=await create('微秒新公告');
   await pool.query("UPDATE announcements SET updated_at=$2::timestamptz WHERE id=$1",[announcementOld,'2030-01-01T00:00:00.123456Z']);
@@ -287,7 +262,6 @@ describe('admin operations API',()=>{
   expect(paths['/api/v1/admin/catalog/{resource}'].get.parameters.some((parameter:any)=>parameter.name==='sort')).toBe(true);
   expect(paths['/api/v1/admin/catalog/{resource}'].patch).toBeTruthy();
   expect(paths['/api/v1/admin/offerings/{offeringId}/availability'].get).toBeTruthy();
-  expect(paths['/api/v1/admin/submissions'].get).toBeTruthy();
   expect(paths['/api/v1/admin/announcements/{id}/archive'].post.responses['200'].headers.ETag).toBeTruthy();
   expect(paths['/api/v1/admin/announcements/{id}/restore'].post.responses['200'].headers.ETag).toBeTruthy();
  });
