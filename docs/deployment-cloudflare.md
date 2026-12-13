@@ -119,6 +119,13 @@ pilot.
 
 ## Verification log
 
+### 2026-12-13 — Final navigation, settings and brand release
+
+- Bottom navigation uses colour-only selection with a 160 ms transition and unchanged 44 px+ targets; desktop rail uses a row tint plus marker.
+- Settings groups are 外观 / 用餐记录 / 存储 / 关于; persist denial is neutral and requested once; project links live in About.
+- Manifest declares 192/512/maskable icons plus Apple Touch Icon; SVG favicon and all PNGs return 200 with correct MIME types. Source logo is shared with the README.
+- Public catalog remains 168 enabled offerings. Cache headers and Admin/anonymous boundaries are unchanged from the previous verified deployment.
+
 ### 2026-12-13 — Native sheet, grouped Settings and PWA cache release
 
 - Web and API run the same approved `main` revision; the public catalog still serves 168 enabled offerings.
