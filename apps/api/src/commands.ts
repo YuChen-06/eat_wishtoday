@@ -69,7 +69,3 @@ function requireIfMatch(request: any) {
   if (!request.headers["if-match"])
     throw failure(428, "if_match_required", "If-Match is required");
 }
-export type RouteContext = {
-  db: () => pg.Pool;
-  user: (request: any, reply: any) => Promise<Principal | null>;
-};
