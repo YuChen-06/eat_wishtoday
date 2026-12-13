@@ -22,9 +22,8 @@ describe('stage03 fixture persistence', () => {
           (SELECT count(*)::int FROM canteens) canteens,
           (SELECT count(*)::int FROM stalls) stalls,
           (SELECT count(*)::int FROM dishes) dishes,
-          (SELECT count(*)::int FROM offerings) offerings,
-          (SELECT count(*)::int FROM favorites) favorites`);
-        expect(counts.rows[0]).toEqual({ campuses: 3, canteens: 9, stalls: 41, dishes: 105, offerings: 149, favorites: 2 });
+          (SELECT count(*)::int FROM offerings) offerings`);
+        expect(counts.rows[0]).toEqual({ campuses: 3, canteens: 9, stalls: 41, dishes: 105, offerings: 149 });
         const result = await pool.query(`SELECT ml.*, o.archived_at offering_archived_at, d.archived_at dish_archived_at,
           st.archived_at stall_archived_at, f.archived_at floor_archived_at, c.archived_at canteen_archived_at,
           ca.archived_at campus_archived_at

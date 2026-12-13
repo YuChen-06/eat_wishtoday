@@ -1,5 +1,4 @@
 import { clearCatalogCache } from '../../offline/storage';
-import { formatMealMoment } from '../../school-time';
 
 /** Only the app's own rebuildable public caches; personal stores and preferences stay untouched. */
 export const PUBLIC_CACHE_NAMES = ['eat-public-catalog-v1', 'eat-public-images-v1'] as const;

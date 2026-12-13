@@ -10,7 +10,7 @@
 
 main 始终保持可运行，不在其上做大量实验。短期分支按工作性质使用 feat/*、fix/*、refactor/*、docs/*、chore/*，无需长期 develop。提交信息使用 feat:、fix:、refactor:、docs: 或 chore: 前缀，并说明具体变更。
 
-复杂任务先在 plans/active/ 维护一份 ExecPlan，完成后移到 plans/archive/。ROADMAP.md 只记录阶段，不重复任务步骤。优先做一个可验证的端到端切片；不加旧实现兼容层或预防性抽象。
+复杂任务可在本地维护一份 ExecPlan，不提交执行日志；重要技术决策写入 docs/decisions.md。ROADMAP.md 只记录阶段，不重复任务步骤。优先做一个可验证的端到端切片；不加旧实现兼容层或预防性抽象。
 
 ## 本地开发流程
 

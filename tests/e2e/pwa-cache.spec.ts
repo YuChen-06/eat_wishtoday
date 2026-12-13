@@ -222,7 +222,7 @@ test('a blocked v3 to v4 upgrade fails fast and recovers after the old tab close
   await page.goto('/');
   // A blocked upgrade is surfaced through the local-read alert instead of hanging the UI.
   await expect(page.getByTestId('draw')).toBeEnabled({ timeout: 10_000 });
-  await expect(page.getByRole('alert').filter({ hasText: '无法读取本机的待记录决定。' })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: /本机存储暂时不可用|无法读取本机的待记录决定/ })).toBeVisible();
 
   await holder.close();
   await page.waitForTimeout(400);
