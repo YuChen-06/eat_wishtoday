@@ -68,7 +68,7 @@ export function createApp(options: Options = {}): FastifyInstance {
       openapi: "3.1.0",
       info: { title: "Eat WishToday API", version: "0.1.0" },
       servers: [{ url: "/" }],
-      tags: ["catalog", "admin", "media", "submissions", "announcements"].map((name) => ({ name })),
+      tags: ["catalog", "admin", "media", "announcements"].map((name) => ({ name })),
       components: {
         securitySchemes: {
           adminSessionCookie: { type: "apiKey", in: "cookie", name: "eat-admin.session_token" },
@@ -138,7 +138,7 @@ export function createApp(options: Options = {}): FastifyInstance {
     registerAdminAvailabilityRoutes(api, db, user);
     registerAdminOperationsRoutes(api, db, user);
     registerMediaRoutes(api, db, user, mediaStorage, school);
-    registerContributionRoutes(api, db, user, mediaStorage, school);
+    registerContributionRoutes(api, db, user, school);
     registerCatalogRoutes(api, db, school);
     if (process.env.NODE_ENV !== "production" || process.env.API_DOCS_ENABLED === "true") {
       api.get("/openapi.json", { schema: { hide: true } }, async (_request: any, reply: any) =>

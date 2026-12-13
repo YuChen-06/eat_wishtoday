@@ -92,7 +92,7 @@ export function buildOpenApi(app: FastifyInstance) {
           delete response.content["application/json"];
         }
       }
-      if ((pathName === "/api/v1/media/{mediaId}" || pathName === "/api/v1/admin/submissions/{id}/media") && method === "get" && operation.responses?.["200"]?.content?.["application/json"]) {
+      if (pathName === "/api/v1/media/{mediaId}" && method === "get" && operation.responses?.["200"]?.content?.["application/json"]) {
         operation.responses["200"].content["image/webp"] = operation.responses["200"].content["application/json"];
         delete operation.responses["200"].content["application/json"];
       }
