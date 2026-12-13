@@ -1,6 +1,6 @@
 # Roadmap
 
-Eat WishToday is an anonymous, mobile-first campus meal picker: a React PWA, a Fastify API and PostgreSQL, with a self-hosted Admin behind password login or Cloudflare Access. This file tracks direction only. Implementation notes belong in `plans/active/`, and completed plans move to `plans/archive/`; architecture rationale is in [decisions](docs/decisions.md).
+Eat WishToday is an anonymous, mobile-first campus meal picker: a React PWA, a Fastify API and PostgreSQL, with a self-hosted Admin behind password login or Cloudflare Access. This file tracks direction only. Architecture rationale is in [decisions](docs/decisions.md); implementation task logs stay local and are not committed.
 
 ## Shipped
 

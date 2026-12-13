@@ -21,3 +21,13 @@ test-results/
 .vscode/
 .codex/
 .agent-browser/
+plans/
+blob-report/
+playwright/.auth/
+.vite/
+.turbo/
+*.tsbuildinfo
+*.log
+*.dump
+*.bak
+.tmp/

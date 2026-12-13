@@ -13,4 +13,4 @@ Project overview: [简体中文](../README.md) · [English](../README.en.md)
 - [Cloudflare deployment](deployment-cloudflare.md): Tunnel, Access, DNS and operational checks.
 - [Reference repositories](../refs/README.md): research rules and pinned sources.
 
-Complex task execution notes live temporarily in plans/active/ and are archived in plans/archive/.
+Task-level execution notes stay local and are not part of the public documentation tree.

@@ -18,3 +18,8 @@ plans
 tests
 .github
 .githooks
+blob-report
+playwright/.auth
+.tmp
+*.log
+*.dump
