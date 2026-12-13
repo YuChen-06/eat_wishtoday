@@ -3,6 +3,7 @@ import { Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-
 import { ChevronDown, X } from 'lucide-react';
 import { announcementCtaPath, type Offering } from '@eat/contracts';
 import { availabilityAt, localDateAt } from '@eat/decision-engine';
+import { AboutPage } from './AboutPage';
 import { fetchAnnouncements, type Announcement } from './api';
 import { AppShell } from './AppShell';
 import { DailyExclusions } from './DailyExclusions';
@@ -41,6 +42,7 @@ export function App() {
   const currentOfferings = useMemo(() => catalog.offerings.map(offering => ({ ...offering, availability: availabilityAt(offering.schedules ?? [], offering.exceptions ?? [], timezone, now, offering.enabled) })), [catalog.offerings, timezone, now]);
   const decision = useDecision({ bootstrap, preferences, offerings: currentOfferings, now, history, updatePreferences, onNotice: message => { if (message) notify(message); }, onError: setActionError });
   const menuPage = pathname === '/' || pathname === '/explore';
+  const utilityPage = pathname === '/settings' || pathname === '/about';
   const exclusions = preferences?.exclusionLocalDate === localDateAt(timezone, now) ? preferences : undefined;
   const hasExclusions = Boolean(exclusions?.excludedDishIds.length || exclusions?.excludedStallIds.length);
 
@@ -71,14 +73,23 @@ export function App() {
   }
 
   return <AppShell campuses={bootstrap?.campuses ?? []} campusId={campusId} onCampusChange={next => void changeCampus(next)}>
-    {pathname !== '/settings' && loading && !bootstrap && <p role="status">正在加载校区…</p>}
-    {pathname !== '/settings' && error && !bootstrap && <StatusSlot error={null} catalogError={error} catalogSource="none" cachedAt={null} onRetry={reload}/>}
+    {!utilityPage && loading && !bootstrap && <p role="status">正在加载校区…</p>}
+    {!utilityPage && error && !bootstrap && <StatusSlot error={null} catalogError={error} catalogSource="none" cachedAt={null} onRetry={reload}/>}
     {bootstrap && <>
       <StatusSlot error={pathname === '/' && !decision.sheetOpen && actionError ? actionError : storageError || (menuPage ? catalog.storageError : '')}
         catalogError={menuPage ? catalog.catalogError : null} catalogSource={menuPage ? catalog.catalogSource : 'none'} cachedAt={catalog.cachedAt} onRetry={catalog.reload}/>
       {menuPage && <CampusAnnouncement campusId={campusId}/>}
     </>}
-    {pathname === '/settings' ? <SettingsPage canManage={Boolean(bootstrap)} onClearHistory={async () => { await history.clearHistory(); decision.clearAcceptance(); }} onResetPreferences={async () => { if (!await resetPreferences()) throw new Error('Preferences not saved'); setCanteenId(''); decision.setDecideCanteenId(''); notify('用餐偏好已重置。'); }}/>
+    {utilityPage ? pathname === '/about' ? <AboutPage/> : <SettingsPage
+      canManage={Boolean(bootstrap)}
+      schoolId={schoolId}
+      timezone={timezone}
+      cachedAt={catalog.cachedAt}
+      catalogLoading={catalog.catalogLoading}
+      onRefreshCatalog={catalog.reload}
+      onHistoryImported={history.retryHistory}
+      onClearHistory={async () => { await history.clearHistory(); decision.clearAcceptance(); }}
+      onResetPreferences={async () => { if (!await resetPreferences()) throw new Error('Preferences not saved'); setCanteenId(''); decision.setDecideCanteenId(''); notify('用餐偏好已重置。'); }}/>
       : bootstrap && <Suspense fallback={<p role="status">正在加载…</p>}><Routes>
         <Route path="/" element={<>
           <DecideScreen {...catalogState} canteens={canteens} canteenId={decision.decideCanteenId} onCanteenChange={decision.setDecideCanteenId} candidateCount={decision.candidatesCount} saving={decision.saving} acceptance={decision.acceptance} hasExclusions={hasExclusions} onDraw={draw} onRecordMeal={() => void decision.recordMeal()}/>

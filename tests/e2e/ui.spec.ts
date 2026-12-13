@@ -259,7 +259,7 @@ test('student navigation never attempts authentication even with a stale cookie'
   await page.locator('.offering-card').first().getByRole('link').click();
   await expect(page.locator('.offering-detail')).toBeVisible();
   await page.getByRole('link', { name: '设置', exact: true }).click();
-  await expect(page.getByRole('heading', { name: '本机数据' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '数据与存储' })).toBeVisible();
   await page.getByRole('link', { name: '历史', exact: true }).click();
   await expect(page.getByText('用餐记录仅保存在此设备。')).toBeVisible();
   expect(privateRequests).toEqual([]);

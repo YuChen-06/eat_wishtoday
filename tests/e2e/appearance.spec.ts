@@ -120,7 +120,7 @@ test('standard and large text keep the settings and portal usable on phones', as
   }
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-text-size', 'largest');
-  await expect(size).toHaveText('大字');
+  await expect(size).toContainText('大字');
 });
 
 test('representative appearance screenshots cover mobile and desktop variants', async ({ page }, info) => {
