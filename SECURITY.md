@@ -1,26 +1,42 @@
-# 安全政策
+# Security policy
 
-## 支持的版本
+## Supported versions
 
-| 版本 | 是否支持 |
-|------|---------|
-| v1.1 | :white_check_mark: |
-| web-v1.0 | :white_check_mark: |
-| < v1.0 | :x: |
+| Version | Supported |
+| --- | --- |
+| Latest `v0.1.x` preview and current `main` | Yes |
+| Older preview tags | No |
 
-## 报告漏洞
+This is a small self-hosted project. Security fixes are applied to `main` and the
+latest preview tag; older deployments should upgrade.
 
-如果您发现了安全漏洞，请通过以下方式报告：
+## Reporting a vulnerability
 
-- 发送邮件至项目维护者
-- 或通过 GitHub Issues 提交（如非敏感问题）
+Use GitHub private vulnerability reporting:
 
-请勿在公开 Issues 中披露安全漏洞。
+<https://github.com/YuChen-06/eat_wishtoday/security/advisories/new>
 
-## 响应时间
+Please do not open a public issue for a vulnerability that could expose student
+data, Admin access, credentials or deployment secrets. Include the affected
+version or commit, reproduction steps, impact, and any suggested fix if you have
+one. Never include real credentials, cookies, Tunnel tokens or production
+database contents.
 
-我们会在收到报告后的 7 个工作日内进行初步回复，并尽力在 30 天内修复已确认的漏洞。
+There is no guaranteed response or fix deadline. Reports are reviewed on a best
+effort basis, and confirmed issues are fixed on `main` before a public advisory
+or release note is published.
 
-## 致谢
+## Scope
 
-感谢所有帮助提高本项目安全性的贡献者。
+Useful reports include unauthorized Admin or catalog access, broken Cloudflare
+Access JWT verification, cross-site request or origin-check bypasses, catalog or
+media data exposure, stored script injection, and credential or secret leakage.
+Denial-of-service reports and issues that require a compromised device or
+Cloudflare account are generally out of scope.
+
+## Deployment responsibilities
+
+Operators must keep `.env`, `.env.deploy`, Tunnel tokens, API tokens, database
+backups and media storage private. Use HTTPS, the provided Cloudflare Access
+configuration, exact origins and a current Node.js 24 runtime. The repository
+contains no production credentials.

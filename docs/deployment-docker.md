@@ -52,6 +52,17 @@ arguments. Use `rotate` to replace a password and invalidate sessions, and
 `revoke` to disable the account. See [Admin credential operations](admin-credential-operations.md)
 for secret rotation and recovery.
 
+Cloudflare Access deployments can create an admin without a password credential.
+The script is included in the API image:
+
+```sh
+docker compose --env-file .env.deploy -f compose.deploy.yaml exec -T api \
+  node scripts/grant-access-admin.mjs grant operator@example.com Operator --create
+```
+
+Set `CF_ACCESS_ENABLED`, `CF_ACCESS_TEAM_DOMAIN` and `CF_ACCESS_AUD`, validate a
+real Access login and catalog write, then set `ADMIN_PASSWORD_AUTH_ENABLED=false`.
+
 ## Operations
 
 ```sh
