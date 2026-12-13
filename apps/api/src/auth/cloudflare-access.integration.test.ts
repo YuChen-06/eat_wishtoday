@@ -79,7 +79,7 @@ describe("Cloudflare Access Admin identity", () => {
       [schoolId],
     );
     adminUserId = user.rows[0]!.id;
-    app = createApp({ pool, schoolId, authConfig: null, cloudflareAccess: access, adminPasswordAuthEnabled: true });
+    app = createApp({ pool, schoolId, cloudflareAccess: access, adminPasswordAuthEnabled: true });
     await app.ready();
   });
 
@@ -124,7 +124,7 @@ describe("Cloudflare Access Admin identity", () => {
     expect(audit.rows).toEqual([{ actor_user_id: adminUserId, action: "create" }]);
 
     const student = await app.inject({ url: "/api/v1/me", headers: { "cf-access-jwt-assertion": token } });
-    expect(student.statusCode).toBe(401);
+    expect(student.statusCode).toBe(404);
   });
 
   it("rejects forged edge headers and identities without a mapping or live grant", async () => {
@@ -195,7 +195,7 @@ describe("Cloudflare Access Admin identity", () => {
       CF_ACCESS_TEAM_DOMAIN: issuerDomain,
       CF_ACCESS_AUD: audience,
     }, { jwks, passwordAuthEnabled: false });
-    const accessOnlyApp = createApp({ pool, schoolId, authConfig: null, cloudflareAccess: accessOnly, adminPasswordAuthEnabled: false });
+    const accessOnlyApp = createApp({ pool, schoolId, cloudflareAccess: accessOnly, adminPasswordAuthEnabled: false });
     try {
       await accessOnlyApp.ready();
       expect((await accessOnlyApp.inject({ url: "/api/admin-auth/session" })).statusCode).toBe(404);
@@ -214,7 +214,7 @@ describe("Cloudflare Access Admin identity", () => {
   it("fails closed on invalid Access configuration instead of falling back", async () => {
     const misconfigured = createCloudflareAccess({ CF_ACCESS_ENABLED: "true", CF_ACCESS_TEAM_DOMAIN: issuerDomain }, { jwks, passwordAuthEnabled: true });
     expect(misconfigured).toMatchObject({ enabled: true, ready: false, reason: "invalid_audience" });
-    const brokenApp = createApp({ pool, schoolId, authConfig: null, cloudflareAccess: misconfigured, adminPasswordAuthEnabled: true });
+    const brokenApp = createApp({ pool, schoolId, cloudflareAccess: misconfigured, adminPasswordAuthEnabled: true });
     try {
       await brokenApp.ready();
       const login = await brokenApp.inject({
