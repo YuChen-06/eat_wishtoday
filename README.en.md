@@ -31,7 +31,7 @@ Screenshots from the live app on December 13, 2026.
 
 ## Features
 
-- **Decide**: a weighted draw within the selected campus and canteen, with unlimited rerolls and daily dish or stall exclusions. Meals you ate recently only lose weight and never shrink the candidate pool. Dishes without configured supply hours stay eligible; known closures, disabled items and daily exclusions are filtered out.
+- **Decide**: a weighted draw within the selected campus and canteen, with unlimited rerolls and daily dish or stall exclusions. Meals you ate recently only lose weight and never shrink the candidate pool. Dishes without configured supply hours stay eligible; known closures, disabled items and daily exclusions are filtered out. Enabled means the catalog row is active; drawable also requires no exclusion and no known closure; only confirmed on-sale dishes are labeled on sale.
 - **Explore**: search the campus menu, browse prices and stall locations, and open a dish detail. Prices and supply hours can change, so check at the counter.
 - **Local history**: record a confirmed meal or add one you ate earlier, then edit or delete it. History stays in IndexedDB on the device and can be exported as JSON and imported again.
 - **Settings**: system, light or dark appearance, six accents, three text sizes, and clearing of local history, dining preferences and rebuildable caches.
