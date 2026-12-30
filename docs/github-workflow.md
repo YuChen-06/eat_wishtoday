@@ -14,8 +14,9 @@ For API or UI behavior changes, also run `npm test` and the affected
 Review the staged changes, push the topic branch, and open a pull request
 targeting `main`. Include local test results and any migration or rollout
 implications. The [Check workflow](../.github/workflows/check.yml) runs `npm run check`, a
-production build, the PostgreSQL integration suite and core Chromium E2E for
-pull requests targeting `main` and on pushes to `main`. Confirm the required
+production build, the PostgreSQL integration suite and core Chromium E2E
+(including real Admin password sign-in and sign-out) for pull requests targeting
+`main` and on pushes to `main`. Confirm the required
 Check job passes on the current pull request, resolve review feedback, and
 merge through GitHub. Update local `main` with
 `git pull --ff-only origin main`.
