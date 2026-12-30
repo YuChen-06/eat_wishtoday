@@ -100,4 +100,4 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e -- tests/e2e/ui.spec.ts tests/e2e/vertical-slice.spec.ts tests/e2e/admin.spec.ts
+      - run: npm run test:e2e -- tests/e2e/ui.spec.ts tests/e2e/vertical-slice.spec.ts tests/e2e/admin.spec.ts tests/e2e/admin-auth.spec.ts
